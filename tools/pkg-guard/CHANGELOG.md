@@ -5,7 +5,7 @@ All notable changes to pkg-guard. Versions follow [Semantic Versioning](https://
 ## Unreleased
 
 ### Added
-- Library API (`src/api.js`, package export `pkg-guard`): `checkCommand`, `checkPackages`, `scanProject`, `extractInstallTargets` and `formatReportText` return structured reports without printing.
+- Library API (`src/api.js`, also the package entry point): `checkCommand`, `checkPackages`, `scanProject`, `extractInstallTargets` and `formatReportText` return structured reports without printing.
 - Zero-dependency MCP server (`pkg-guard-mcp`, `src/mcp.js`) with `check_packages`, `check_install_command` and `scan_dependencies`, plus shared tool definitions in `src/mcp-tools.js`.
 - Claude Code `PreToolUse` hook (`pkg-guard-hook`, `src/hook.js`) that denies install commands adding hallucinated (404), typosquatted or insecure-URL packages and asks before brand-new, low-maturity or deprecated ones. Tuned with the new `hook` section of `.pkg-guard.json`.
 

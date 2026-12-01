@@ -152,7 +152,7 @@ claude mcp add pkg-guard -- node /path/to/toolshed/tools/pkg-guard/src/mcp.js
 }
 ```
 
-**Library API.** `import { checkCommand, checkPackages, scanProject, formatReportText } from "pkg-guard"` returns structured reports without printing anything.
+**Library API.** `import { checkCommand, checkPackages, scanProject, formatReportText } from "/abs/path/to/toolshed/tools/pkg-guard/src/api.js"` returns structured reports without printing anything. pkg-guard is not published to npm, and the `pkg-guard` name on npm belongs to an unrelated package, so do not `npm install pkg-guard`; use this repo or a release tarball.
 
 ---
 
