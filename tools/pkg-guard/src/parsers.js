@@ -546,6 +546,15 @@ function tokenizeShell(cmd) {
   const tokens = [];
   let cur = "";
   let quote = "";
+  // True after a redirect operator such as `>` or `2>`: the next word is its
+  // target file, not an argument.
+  let skipWord = false;
+  const flush = () => {
+    if (!cur) return;
+    if (skipWord) skipWord = false;
+    else tokens.push(cur);
+    cur = "";
+  };
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i];
     if (quote) {
@@ -558,17 +567,26 @@ function tokenizeShell(cmd) {
       continue;
     }
     if (/\s/.test(ch)) {
-      if (cur) {
-        tokens.push(cur);
-        cur = "";
+      flush();
+      continue;
+    }
+    // Redirections: `>`, `>>`, `<`, `2>`, `2>&1`, `>&2`, `&>`, `&>>`, `1>&-`.
+    if (ch === ">" || ch === "<" || (ch === "&" && cmd[i + 1] === ">")) {
+      if (/^\d+$/.test(cur)) cur = "";
+      else flush();
+      let j = ch === "&" ? i + 1 : i;
+      while (cmd[j] === ">" || cmd[j] === "<") j += 1;
+      if (cmd[j] === "&" && ch !== "&") {
+        j += 1;
+        while (j < cmd.length && /[\d-]/.test(cmd[j])) j += 1;
+      } else {
+        skipWord = true;
       }
+      i = j - 1;
       continue;
     }
     if (ch === "&" || ch === "|" || ch === ";") {
-      if (cur) {
-        tokens.push(cur);
-        cur = "";
-      }
+      flush();
       if ((ch === "&" || ch === "|") && cmd[i + 1] === ch) {
         tokens.push(ch + ch);
         i += 1;
@@ -579,7 +597,7 @@ function tokenizeShell(cmd) {
     }
     cur += ch;
   }
-  if (cur) tokens.push(cur);
+  flush();
   return tokens;
 }
 
@@ -624,7 +642,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
   /** @type {string[][]} */
   const segments = [[]];
   for (const tok of tokens) {
-    if (tok === "&&" || tok === "||" || tok === ";" || tok === "|") {
+    if (tok === "&&" || tok === "||" || tok === ";" || tok === "|" || tok === "&") {
       segments.push([]);
     } else {
       segments[segments.length - 1].push(tok);
