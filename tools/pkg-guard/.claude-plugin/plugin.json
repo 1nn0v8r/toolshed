@@ -7,7 +7,7 @@
     "name": "1nn0v8r",
     "url": "https://github.com/1nn0v8r"
   },
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#readme",
   "documentationUrl": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#use-it-inside-claude-code",
   "supportUrl": "https://github.com/1nn0v8r/toolshed/issues",
@@ -28,10 +28,7 @@
       "command": "node",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/src/mcp.js"
-      ],
-      "env": {
-        "CLAUDE_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
-      }
+      ]
     }
   }
 }

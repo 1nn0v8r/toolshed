@@ -2,6 +2,14 @@
 
 All notable changes to pkg-guard. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+- Plugin hook now declares `node` as its command with the script path in `args`, instead of a shell command string, so it starts the same way on Windows, macOS and Linux.
+- The hook can only deny or ask; it never approves a tool call. When it has nothing to say it prints nothing and Claude Code's normal permission flow applies.
+- Plugin MCP server config no longer passes `CLAUDE_PROJECT_DIR`; the server uses its working directory, which Claude Code sets to the project.
+- Plugin icon moved to `.claude-plugin/icon.png`, where the Claude plugin directory expects it.
+
 ## 0.2.0 - 2026-12-01
 
 ### Added

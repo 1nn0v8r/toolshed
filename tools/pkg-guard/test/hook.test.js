@@ -74,21 +74,21 @@ test("allows commands that install nothing, with no network", async () => {
   });
   for (const command of ["ls -la", "git status", "node build.js", "npmx foo", "", "echo npm install foo | cat"]) {
     const r = await evaluate(payload(command), { fetchImpl: noNet, options: {} });
-    assert.equal(r.decision, "allow", command);
+    assert.equal(r.decision, "pass", command);
   }
-  assert.equal((await evaluate({ tool_input: {} })).decision, "allow");
-  assert.equal((await evaluate(null)).decision, "allow");
+  assert.equal((await evaluate({ tool_input: {} })).decision, "pass");
+  assert.equal((await evaluate(null)).decision, "pass");
 });
 
 test("allows installs with no package arguments", async () => {
   for (const command of ["npm install", "npm ci", "pip install -r requirements.txt", "pnpm i", "cargo build"]) {
-    assert.equal((await run(command)).decision, "allow", command);
+    assert.equal((await run(command)).decision, "pass", command);
   }
 });
 
 test("redirects such as 2>&1 do not trip the check", async () => {
-  assert.equal((await run("npm install zod --dry-run 2>&1 | tail -3")).decision, "allow");
-  assert.equal((await run("pip install requests --dry-run > out.log 2>&1")).decision, "allow");
+  assert.equal((await run("npm install zod --dry-run 2>&1 | tail -3")).decision, "pass");
+  assert.equal((await run("pip install requests --dry-run > out.log 2>&1")).decision, "pass");
 });
 
 test("denies a package that does not exist on the registry", async () => {
@@ -109,7 +109,7 @@ test("denies typosquats offline too and names the intended package", async () =>
 test("asks on brand-new packages, honors warnings mode", async () => {
   const reg = { fresh: ["shiny-new-lib"] };
   assert.equal((await run("yarn add shiny-new-lib", {}, reg)).decision, "ask");
-  assert.equal((await run("yarn add shiny-new-lib", { warnings: "allow" }, reg)).decision, "allow");
+  assert.equal((await run("yarn add shiny-new-lib", { warnings: "allow" }, reg)).decision, "pass");
   assert.equal((await run("yarn add shiny-new-lib", { warnings: "deny" }, reg)).decision, "deny");
 });
 
@@ -123,8 +123,8 @@ test(".pkg-guard.json allowPackages and hook options are honored", async (t) => 
   assert.deepEqual(loadHookOptions(dir), { warnings: "allow", timeoutMs: 1234 });
   const input = (/** @type {string} */ c) => payload(c, dir);
   const deps = { fetchImpl: fakeFetch(reg), nowMs: NOW };
-  assert.equal((await evaluate(input("npm i internal-private-pkg"), deps)).decision, "allow");
-  assert.equal((await evaluate(input("npm i shiny-new-lib"), deps)).decision, "allow");
+  assert.equal((await evaluate(input("npm i internal-private-pkg"), deps)).decision, "pass");
+  assert.equal((await evaluate(input("npm i shiny-new-lib"), deps)).decision, "pass");
 });
 
 test("loadHookOptions tolerates missing and broken config", (t) => {
@@ -137,17 +137,17 @@ test("loadHookOptions tolerates missing and broken config", (t) => {
 });
 
 test("network failures never block by default, but can with requireNetwork", async () => {
-  assert.equal((await run("npm i left-pad-plus-ultra", {}, { fail: true })).decision, "allow");
+  assert.equal((await run("npm i left-pad-plus-ultra", {}, { fail: true })).decision, "pass");
   assert.equal((await run("npm i left-pad-plus-ultra", { requireNetwork: true }, { fail: true })).decision, "deny");
 });
 
 test("npx: warnings ignored, missing packages denied, local bins skipped", async (t) => {
-  assert.equal((await run("npx tsc --noEmit", {}, { fresh: ["tsc"] })).decision, "allow");
+  assert.equal((await run("npx tsc --noEmit", {}, { fresh: ["tsc"] })).decision, "pass");
   assert.equal((await run("npx create-hallucinated-app", {}, { missing: ["create-hallucinated-app"] })).decision, "deny");
   const dir = tmpDir(t);
   fs.mkdirSync(path.join(dir, "node_modules", ".bin"), { recursive: true });
   fs.writeFileSync(path.join(dir, "node_modules", ".bin", "my-local-tool"), "");
-  assert.equal((await run("npx my-local-tool", {}, { missing: ["my-local-tool"] }, dir)).decision, "allow");
+  assert.equal((await run("npx my-local-tool", {}, { missing: ["my-local-tool"] }, dir)).decision, "pass");
 });
 
 test("insecure http registry override is denied", async () => {
@@ -168,6 +168,13 @@ test("decide: errors outrank warnings and lists are capped", () => {
   assert.match(toOutput(r).hookSpecificOutput.permissionDecisionReason, /^\[pkg-guard\] /);
 });
 
+test("toOutput can only deny or ask, never approve", () => {
+  for (const decision of ["deny", "ask", "pass", "allow", "approve"]) {
+    const out = toOutput(/** @type {any} */ ({ decision, reason: "x" })).hookSpecificOutput.permissionDecision;
+    assert.ok(out === "deny" || out === "ask", `${decision} -> ${out}`);
+  }
+});
+
 test("e2e: hook process denies a typosquat and stays silent otherwise", (t) => {
   const dir = tmpDir(t);
   fs.writeFileSync(path.join(dir, ".pkg-guard.json"), JSON.stringify({ hook: { offline: true } }));
@@ -184,5 +191,5 @@ test("e2e: hook process denies a typosquat and stays silent otherwise", (t) => {
   const bad = spawn("not json");
   assert.equal(bad.status, 0);
   assert.equal(bad.stdout, "");
-  assert.match(bad.stderr, /allowing/);
+  assert.match(bad.stderr, /no decision/);
 });
