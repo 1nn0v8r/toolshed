@@ -72,6 +72,14 @@ export const MCP_MODULES = [
       "sample_rows", "run_select", "connection_info",
     ],
   },
+  {
+    id: "supply-chain",
+    name: "Supply-Chain Guard",
+    description: "Catch AI-hallucinated (slopsquatted), typosquatted, brand-new and deprecated packages on npm, PyPI and crates.io before they are suggested or installed.",
+    toolCount: 3,
+    defaultEnabled: true,
+    tools: ["check_packages", "check_install_command", "scan_dependencies"],
+  },
 ];
 
 export const CLI_TOOLS = [

@@ -57,7 +57,7 @@ All tools support **Windows, macOS, and Linux** and require **Node.js 20+**.
 
 ### Unified MCP server for AI assistants
 
-Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.0.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
+Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.1.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
 
 | Module | What it does | Default |
 |---|---|---|
@@ -66,6 +66,7 @@ Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4
 | `diagnostics` | Runs project typecheckers and linters (`tsc`, `eslint`, `pyright`, `ruff`, `cargo`) with deduplicated output. | ON |
 | `test-report` | Auto-detects test runners and returns only failing tests with trimmed stacks. | ON |
 | `web` | Fetches stripped page text, web search, and optional Playwright browsing/screenshots. | ON |
+| `supply-chain` | Catches AI-hallucinated (slopsquatted), typosquatted, brand-new, and deprecated packages on npm, PyPI, crates.io, and Go. | ON |
 | `db` | Read-only PostgreSQL/MySQL schema inspection and guarded `SELECT` queries. | Auto (when `DATABASE_URL` is set) |
 
 ### Token and prompt hygiene
@@ -115,10 +116,35 @@ Status values: Experimental, Beta, Stable, Deprecated.
 
 ### Fastest: Install in one command (no clone required)
 
+**With Claude Code Plugin Marketplace (zero `npm install`):**
+
+```text
+/plugin marketplace add 1nn0v8r/toolshed
+/plugin install toolshed@toolshed
+```
+
+To enable it automatically for everyone working in a repository, add this to `.claude/settings.json`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "toolshed": {
+      "source": {
+        "source": "github",
+        "repo": "1nn0v8r/toolshed"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "toolshed@toolshed": true
+  }
+}
+```
+
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.1.0/toolshed-1.1.0.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.2.0/toolshed-1.2.0.tgz
 toolshed ui
 ```
 

@@ -18,3 +18,7 @@ export {
   TOOLS as DB_SCHEMA_TOOLS,
   callTool as callDbSchemaTool,
 } from "./db-schema/tools.js";
+export {
+  TOOL_DEFINITIONS as SUPPLY_CHAIN_TOOLS,
+  handleTool as handleSupplyChainTool,
+} from "./supply-chain/tools.js";

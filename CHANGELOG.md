@@ -2,6 +2,13 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.2.0 - 2026-12-01
+
+### Added
+- Claude Code plugin and repo-root marketplace (`.claude-plugin/marketplace.json`, `plugin/`): install with `/plugin marketplace add 1nn0v8r/toolshed` and `/plugin install toolshed@toolshed` with zero `npm install` required (#78).
+- Bundled `toolshed` plugin includes the full `dev-context-mcp` v4.1.0 server (split into <1 MB ESM chunks), the `vet-dependencies` skill, and the toolshed icon (#78).
+- `supply-chain` module in `dev-context-mcp` v4.1.0 (`check_packages`, `check_install_command`, `scan_dependencies`), enabled by default and wired into `toolshed ui` and `toolshed setup` (#78).
+
 ## 1.1.0 - 2026-11-28
 
 ### Added

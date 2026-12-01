@@ -52,3 +52,10 @@ export function callDbSchemaTool(
   args: Record<string, unknown>,
   ctx: DbContext
 ): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
+
+export const SUPPLY_CHAIN_TOOLS: Tool[];
+export function handleSupplyChainTool(
+  name: string,
+  args: Record<string, unknown>,
+  root: string
+): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;

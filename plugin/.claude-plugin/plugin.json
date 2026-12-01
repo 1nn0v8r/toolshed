@@ -1,0 +1,24 @@
+{
+  "name": "toolshed",
+  "version": "1.2.0",
+  "description": "Token-efficient repo tools, git history, diagnostics trimming, test reporting, web fetch, optional read-only DB schema inspection, and supply-chain package checks in one MCP server.",
+  "author": {
+    "name": "1nn0v8r",
+    "url": "https://github.com/1nn0v8r"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed#readme",
+  "repository": "https://github.com/1nn0v8r/toolshed",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "mcp",
+    "developer-tools",
+    "token-efficiency",
+    "git-history",
+    "diagnostics",
+    "test-report",
+    "supply-chain",
+    "slopsquatting",
+    "security"
+  ],
+  "icon": "./icon.svg"
+}

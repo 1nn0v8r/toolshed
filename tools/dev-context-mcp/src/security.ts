@@ -82,6 +82,10 @@ export const TOOL_CAPS: Record<string, Capability> = {
   connection_info: "read",
   // ── web: reach the network (SSRF-guarded in hardened mode) ──
   fetch_url: "web",
+  // -- supply-chain module (package registry lookups) --
+  check_packages: "web",
+  check_install_command: "web",
+  scan_dependencies: "web",
   web_search: "web",
   browse_page: "web",
   screenshot: "web",

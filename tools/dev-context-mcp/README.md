@@ -98,6 +98,15 @@ Replace `/abs/path/to/dist/server.js` with the path printed above. On Windows us
 
 ### Claude Code
 
+Install directly as a Claude Code plugin (no clone or `npm install` needed):
+
+```text
+/plugin marketplace add 1nn0v8r/toolshed
+/plugin install toolshed@toolshed
+```
+
+Or register a local build manually:
+
 ```bash
 claude mcp add dev-context --scope user -- node /abs/path/to/dist/server.js
 ```
@@ -173,13 +182,14 @@ get_recent_changes), package info (get_package_summary) and env keys (get_env_va
 
 ## Tools
 
-`dev-context-mcp` v4 consolidates all dev MCP capabilities into one server with **6 toggleable modules**:
+`dev-context-mcp` v4 consolidates all dev MCP capabilities into one server with **7 toggleable modules**:
 
 - `core` (default ON): Orientation, search, read/write, git status, scripts, shell
 - `git-history` (default ON): `file_history`, `blame_range`, `line_origin`, `commit_details`, `search_commits`, `churn`, `contributors`
 - `diagnostics` (default ON): `check_diagnostics`, `trim_diagnostics` (deduplicated `tsc`, `eslint`, `pyright`, `ruff`, `cargo` diagnostics)
 - `test-report` (default ON): `detect_test_runner`, `run_tests`, `parse_report`, `list_failures_from_last_run`
 - `web` (default ON): `fetch_url`, `web_search`, `browse_page`, `screenshot`
+- `supply-chain` (default ON): `check_packages`, `check_install_command`, `scan_dependencies` (catches slopsquatted, typosquatted, brand-new, and deprecated packages on npm, PyPI, crates.io, and Go)
 - `db` (auto-enabled when `DATABASE_URL` is set): `list_tables`, `describe_table`, `list_relationships`, `sample_rows`, `run_select`, `connection_info`
 
 Control modules with `MCP_MODULES=core,git-history,diagnostics,test-report` (or `MCP_DISABLED_MODULES=web`), or visually in `toolshed ui`.

@@ -103,7 +103,7 @@ function getArgs(request: { params: { arguments?: unknown } }): Record<string, u
 
 export function createServer(session: Session): Server {
   const server = new Server(
-    { name: "dev-context-mcp", version: "4.0.0" },
+    { name: "dev-context-mcp", version: "4.1.0" },
     { capabilities: { tools: {} } }
   );
   const extState = createExtensionState(session.root);
