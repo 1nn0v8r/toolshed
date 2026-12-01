@@ -131,7 +131,7 @@ pkg-guard plugs into AI assistants in three ways. All of them reuse the same rul
 - The `pkg-guard` MCP server exposes `check_packages`, `check_install_command` and `scan_dependencies`.
 - The `vet-dependencies` skill tells Claude to check names before it suggests or adds them.
 
-The plugin is this folder: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/` and `assets/icon.png`. It runs `src/hook.js` and `src/mcp.js` with `node`, so it needs no `npm install`. Validate it with `claude plugin validate tools/pkg-guard --strict`. See [PRIVACY.md](PRIVACY.md) for exactly what is sent over the network (only package names, to the public registries).
+The plugin is this folder: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/` and `.claude-plugin/icon.png`. It runs `src/hook.js` and `src/mcp.js` with `node`, so it needs no `npm install`. Validate it with `claude plugin validate tools/pkg-guard --strict`. See [PRIVACY.md](PRIVACY.md) for exactly what is sent over the network (only package names, to the public registries).
 
 **2. Standalone MCP server (any MCP client).** Zero dependencies, stdio:
 

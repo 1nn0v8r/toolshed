@@ -23,7 +23,9 @@ const DEFAULT_IGNORED_RULES = ["pkg.unpinned-specifier"];
 /**
  * @typedef {import("./rules.js").Finding} Finding
  * @typedef {import("./api.js").Report} Report
- * @typedef {{ decision: "allow" | "deny" | "ask", reason: string }} Decision
+ * @typedef {{ decision: "pass" | "deny" | "ask", reason: string }} Decision
+ *   "pass" means the hook makes no decision and prints nothing, so Claude
+ *   Code's normal permission flow applies. The hook never approves a call.
  * @typedef {{
  *   warnings?: "ask" | "allow" | "deny",
  *   offline?: boolean,
@@ -34,7 +36,7 @@ const DEFAULT_IGNORED_RULES = ["pkg.unpinned-specifier"];
  */
 
 /** @type {Decision} */
-const ALLOW = { decision: "allow", reason: "" };
+const PASS = { decision: "pass", reason: "" };
 
 /**
  * Read the "hook" section of `<cwd>/.pkg-guard.json`. Invalid or missing files
@@ -107,7 +109,7 @@ export function decide(report, execNames, opts = {}) {
   if (warnings.length > 0 && warnMode !== "allow") {
     return { decision: warnMode, reason: `Risky install: ${describe(warnings)}. ${allowHint}` };
   }
-  return ALLOW;
+  return PASS;
 }
 
 /**
@@ -119,10 +121,10 @@ export function decide(report, execNames, opts = {}) {
 export async function evaluate(input, deps = {}) {
   const ti = input && input.tool_input;
   const command = ti && typeof ti.command === "string" ? ti.command : "";
-  if (!command.trim() || !INSTALLER_HINT.test(` ${command} `)) return ALLOW;
+  if (!command.trim() || !INSTALLER_HINT.test(` ${command} `)) return PASS;
 
   const extracted = extractInstallTargets(command);
-  if (extracted.deps.length === 0 && extracted.meta.length === 0) return ALLOW;
+  if (extracted.deps.length === 0 && extracted.meta.length === 0) return PASS;
 
   const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd();
   const opts = deps.options || loadHookOptions(cwd);
@@ -149,10 +151,11 @@ export async function evaluate(input, deps = {}) {
  * @param {Decision} d
  */
 export function toOutput(d) {
+  // Only "deny" or "ask" is ever emitted; the hook cannot approve a tool call.
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      permissionDecision: d.decision,
+      permissionDecision: d.decision === "deny" ? "deny" : "ask",
       permissionDecisionReason: `[pkg-guard] ${d.reason}`,
     },
   };
@@ -164,21 +167,21 @@ async function main() {
   try {
     for await (const chunk of process.stdin) text += chunk;
   } catch (e) {
-    process.stderr.write(`pkg-guard hook: could not read stdin, allowing: ${String(e)}\n`);
+    process.stderr.write(`pkg-guard hook: could not read stdin, no decision: ${String(e)}\n`);
     return;
   }
   let input;
   try {
     input = JSON.parse(text.replace(/^﻿/, ""));
   } catch {
-    process.stderr.write("pkg-guard hook: input is not JSON, allowing\n");
+    process.stderr.write("pkg-guard hook: input is not JSON, no decision\n");
     return;
   }
   try {
     const d = await evaluate(input);
-    if (d.decision !== "allow") process.stdout.write(JSON.stringify(toOutput(d)) + "\n");
+    if (d.decision === "deny" || d.decision === "ask") process.stdout.write(JSON.stringify(toOutput(d)) + "\n");
   } catch (e) {
-    process.stderr.write(`pkg-guard hook: internal error, allowing: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.stderr.write(`pkg-guard hook: internal error, no decision: ${e instanceof Error ? e.message : String(e)}\n`);
   }
 }
 
