@@ -2,9 +2,11 @@
 # "ci" status always reports), but only tests the tools whose folders changed.
 #
 # Runners:
-#   Linux tests run on the self-hosted runner labelled "toolshed".
-#   Windows and macOS tests run on GitHub-hosted runners.
+#   Linux tests run on the self-hosted runner labelled "toolshed" (Node 20 & 22).
+#   Windows tests run on GitHub-hosted runners (Node 22 on PRs; Node 20 & 22 on main/manual).
+#   macOS tests run on GitHub-hosted runners on pushes to main and manual runs (Node 20 & 22).
 #   Database integration tests run on GitHub-hosted Ubuntu (they need service containers).
+#   Docs-only (*.md) edits inside a tool folder do not trigger tool test matrices.
 #
 # Security: self-hosted jobs run whatever code a workflow runs, so they skip pull
 # requests from forks. Only pushes and pull requests from branches in this
@@ -53,7 +55,7 @@ jobs:
             if printf '%s\n' "$files" | grep -qE '^(\.github/workflows/ci\.yml|__all__)$'; then
               changed="$all"
             else
-              changed=$(printf '%s\n' "$files" | grep -E '^tools/[^/]+/' | cut -d/ -f2 | sort -u || true)
+              changed=$(printf '%s\n' "$files" | grep -E '^tools/[^/]+/' | grep -vE '\.md$' | cut -d/ -f2 | sort -u || true)
             fi
           fi
           # Build the JSON list in one pass, dropping blank lines. Always exactly one
@@ -98,12 +100,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tools != '[]'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         tool: ${{ fromJSON(needs.changes.outputs.tools) }}
-        os: [windows-latest, macos-latest]
-        node: ["20", "22"]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
+        node: ${{ fromJSON(github.event_name == 'pull_request' && '["22"]' || '["20","22"]') }}
     defaults:
       run:
         working-directory: tools/${{ matrix.tool }}
