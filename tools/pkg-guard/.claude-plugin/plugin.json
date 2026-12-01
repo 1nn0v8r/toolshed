@@ -7,19 +7,27 @@
     "name": "1nn0v8r",
     "url": "https://github.com/1nn0v8r"
   },
-  "icon": "./plugin/icon.png",
+  "icon": "./assets/icon.png",
   "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#readme",
   "documentationUrl": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#use-it-inside-claude-code",
   "supportUrl": "https://github.com/1nn0v8r/toolshed/issues",
   "repository": "https://github.com/1nn0v8r/toolshed",
   "license": "AGPL-3.0-only",
-  "keywords": ["supply-chain", "slopsquatting", "typosquatting", "security", "npm", "pypi", "cargo"],
-  "hooks": "./plugin/hooks.json",
-  "skills": "./plugin/skills/",
+  "keywords": [
+    "supply-chain",
+    "slopsquatting",
+    "typosquatting",
+    "security",
+    "npm",
+    "pypi",
+    "cargo"
+  ],
   "mcpServers": {
     "pkg-guard": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/tools/pkg-guard/src/mcp.js"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/src/mcp.js"
+      ],
       "env": {
         "CLAUDE_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
       }

@@ -9,6 +9,8 @@ All notable changes to pkg-guard. Versions follow [Semantic Versioning](https://
 - Zero-dependency MCP server (`pkg-guard-mcp`, `src/mcp.js`) with `check_packages`, `check_install_command` and `scan_dependencies`, plus shared tool definitions in `src/mcp-tools.js`.
 - Claude Code `PreToolUse` hook (`pkg-guard-hook`, `src/hook.js`) that denies install commands adding hallucinated (404), typosquatted or insecure-URL packages and asks before brand-new, low-maturity or deprecated ones. Tuned with the new `hook` section of `.pkg-guard.json`.
 
+- Claude Code plugin manifest in this folder (`.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/vet-dependencies`, `assets/icon.png`), so the folder installs as the `pkg-guard` plugin with the hook, the MCP server and a skill.
+
 ### Fixed
 - Install command parsing no longer reads shell redirects (`2>&1`, `> out.log`, `&>`, `1>&2`) or a trailing `&` as package names.
 

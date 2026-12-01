@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/tools/pkg-guard/src/hook.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\"",
             "timeout": 30
           }
         ]
