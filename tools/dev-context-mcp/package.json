@@ -1,6 +1,6 @@
 {
   "name": "dev-context-mcp",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "type": "module",
   "description": "Unified repo-scoped MCP server for AI coding assistants: token-capped search, reads and edits, git history/blame, diagnostics trimming, test failure reporting, optional read-only DB schema inspection, shell, and web tools. Runs over stdio or hardened HTTP.",
   "main": "dist/server.js",
@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit && tsc -p modules/jsconfig.json",
     "dev": "tsx src/server.ts",
     "build": "tsc",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "start": "node dist/server.js",
     "start:http": "node dist/server.js --http",
     "prepare": "npm run build"

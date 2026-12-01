@@ -1,6 +1,6 @@
 // Unified module registry for dev-context-mcp.
 //
-// Consolidates git-history, diagnostics-trim, test-report, and opt-in db-schema
+// Consolidates git-history, diagnostics-trim, test-report, supply-chain, and opt-in db-schema
 // into a single MCP server with toggleable modules so users only configure one
 // server while still controlling upfront schema token cost.
 
@@ -22,6 +22,8 @@ import {
   type Database,
   DB_SCHEMA_TOOLS,
   callDbSchemaTool,
+  SUPPLY_CHAIN_TOOLS,
+  handleSupplyChainTool,
 } from "../modules/index.js";
 
 export type ModuleName =
@@ -30,7 +32,8 @@ export type ModuleName =
   | "diagnostics"
   | "test-report"
   | "web"
-  | "db";
+  | "db"
+  | "supply-chain";
 
 export const ALL_MODULES: readonly ModuleName[] = [
   "core",
@@ -39,6 +42,7 @@ export const ALL_MODULES: readonly ModuleName[] = [
   "test-report",
   "web",
   "db",
+  "supply-chain",
 ] as const;
 
 export const DEFAULT_MODULES: readonly ModuleName[] = [
@@ -47,6 +51,7 @@ export const DEFAULT_MODULES: readonly ModuleName[] = [
   "diagnostics",
   "test-report",
   "web",
+  "supply-chain",
 ] as const;
 
 export interface ModuleInfo {
@@ -92,6 +97,12 @@ export const MODULE_CATALOG: readonly ModuleInfo[] = [
     label: "Database Schema (Read-Only)",
     description: "Inspect PostgreSQL/MySQL schemas and run guarded SELECT queries (auto-enabled when DATABASE_URL is set).",
     defaultEnabled: "auto",
+  },
+  {
+    name: "supply-chain",
+    label: "Supply-Chain Guard",
+    description: "Catch AI-hallucinated (slopsquatted), typosquatted, brand-new and deprecated packages on npm, PyPI and crates.io before they are suggested or installed.",
+    defaultEnabled: true,
   },
 ];
 
@@ -183,11 +194,14 @@ const dbSchemaDefs: Tool[] = DB_SCHEMA_TOOLS.map((t) => ({
   inputSchema: t.inputSchema,
 }));
 
+const supplyChainDefs: Tool[] = withRepoRoot(SUPPLY_CHAIN_TOOLS);
+
 const TOOL_TO_MODULE = new Map<string, ModuleName>();
 for (const t of gitHistoryDefs) TOOL_TO_MODULE.set(t.name, "git-history");
 for (const t of diagnosticsDefs) TOOL_TO_MODULE.set(t.name, "diagnostics");
 for (const t of testReportDefs) TOOL_TO_MODULE.set(t.name, "test-report");
 for (const t of dbSchemaDefs) TOOL_TO_MODULE.set(t.name, "db");
+for (const t of supplyChainDefs) TOOL_TO_MODULE.set(t.name, "supply-chain");
 
 export function getExtensionToolModule(toolName: string): ModuleName | null {
   return TOOL_TO_MODULE.get(toolName) ?? null;
@@ -203,6 +217,7 @@ export function getExtensionToolDefinitions(enabled: Set<ModuleName>): Tool[] {
   if (enabled.has("diagnostics")) out.push(...diagnosticsDefs);
   if (enabled.has("test-report")) out.push(...testReportDefs);
   if (enabled.has("db")) out.push(...dbSchemaDefs);
+  if (enabled.has("supply-chain")) out.push(...supplyChainDefs);
   return out;
 }
 
@@ -268,6 +283,13 @@ export async function handleExtensionTool(
     const root = resolveRoot(args);
     state.testReport.root = root;
     return handleTestReportTool(state.testReport, toolName, args);
+  }
+
+  if (mod === "supply-chain") {
+    const root = resolveRoot(args);
+    const safeArgs = { ...args };
+    delete safeArgs.repoRoot;
+    return handleSupplyChainTool(toolName, safeArgs, root);
   }
 
   if (mod === "db") {

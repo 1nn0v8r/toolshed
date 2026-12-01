@@ -22,9 +22,9 @@ describe("toolshed catalog", () => {
     }
   });
 
-  it("defines all 6 consolidated MCP modules", () => {
+  it("defines all 7 consolidated MCP modules", () => {
     const ids = MCP_MODULES.map((m) => m.id);
-    assert.deepEqual(ids, ["core", "git-history", "diagnostics", "test-report", "web", "db"]);
+    assert.deepEqual(ids, ["core", "git-history", "diagnostics", "test-report", "web", "db", "supply-chain"]);
   });
 });
 
@@ -140,7 +140,7 @@ describe("toolshed Web UI server", () => {
       assert.equal(stateRes.status, 200);
       const state = await stateRes.json();
       assert.equal(state.ok, true);
-      assert.equal(state.modules.length, 6);
+      assert.equal(state.modules.length, 7);
       assert.ok(state.clients.length >= 5);
 
       const previewRes = await fetch(`${base}/api/preview-config`, {

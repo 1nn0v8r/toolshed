@@ -2,7 +2,14 @@
 
 All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 4.1.0 - 2026-12-01
+
+### Added
+- `supply-chain` module (enabled by default) with `check_packages`, `check_install_command`, and `scan_dependencies` to catch AI-hallucinated (slopsquatted), typosquatted, brand-new, and deprecated packages across npm, PyPI, crates.io, and Go (#78).
+- `npm run build:plugin` bundle script using `esbuild` with code splitting so the Claude Code plugin runs with zero `npm install` and stays under the 1 MB per-file limit (#78).
+
+### Changed
+- `db` module now loads `mysql2` lazily on first MySQL use, keeping startup fast and splitting the driver into its own plugin chunk (#78).
 
 ### Fixed
 - Updated transitive and direct dependencies (`@modelcontextprotocol/sdk`, `body-parser`, `esbuild`, `fast-uri`, `hono`, `ip-address`, `proxy-addr`, `qs`, `zod`) to resolve all reported security advisories (`0 vulnerabilities`).

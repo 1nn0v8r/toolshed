@@ -1,0 +1,38 @@
+{
+  "name": "toolshed",
+  "owner": {
+    "name": "1nn0v8r",
+    "url": "https://github.com/1nn0v8r"
+  },
+  "metadata": {
+    "description": "Token-efficient MCP server and supply-chain guard for Claude Code.",
+    "version": "1.2.0"
+  },
+  "plugins": [
+    {
+      "name": "toolshed",
+      "source": "./plugin",
+      "description": "Token-efficient repo tools, git history, diagnostics trimming, test reporting, web fetch, optional read-only DB schema inspection, and supply-chain package checks in one MCP server.",
+      "version": "1.2.0",
+      "author": {
+        "name": "1nn0v8r",
+        "url": "https://github.com/1nn0v8r"
+      },
+      "homepage": "https://github.com/1nn0v8r/toolshed#readme",
+      "repository": "https://github.com/1nn0v8r/toolshed",
+      "license": "AGPL-3.0-only",
+      "keywords": [
+        "mcp",
+        "developer-tools",
+        "token-efficiency",
+        "git-history",
+        "diagnostics",
+        "test-report",
+        "supply-chain",
+        "slopsquatting",
+        "security"
+      ],
+      "category": "development"
+    }
+  ]
+}
