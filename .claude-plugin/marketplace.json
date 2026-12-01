@@ -10,7 +10,7 @@
   },
   "plugins": [
     {
-      "name": "toolshed",
+      "name": "dev-context",
       "source": "./plugin",
       "description": "Token-efficient repo tools, git history, diagnostics trimming, test reporting, web fetch, optional read-only DB schema inspection, and supply-chain package checks in one MCP server.",
       "version": "1.2.0",

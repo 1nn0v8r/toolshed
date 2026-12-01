@@ -102,7 +102,7 @@ Install directly as a Claude Code plugin (no clone or `npm install` needed):
 
 ```text
 /plugin marketplace add 1nn0v8r/toolshed
-/plugin install toolshed@toolshed
+/plugin install dev-context@toolshed
 ```
 
 Or register a local build manually:
