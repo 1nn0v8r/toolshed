@@ -149,6 +149,15 @@ export const CLI_TOOLS = [
     example: "toolshed commit-guard check --staged",
   },
   {
+    id: "pkg-guard",
+    name: "pkg-guard",
+    category: "Agent & Repo Guardrails",
+    description: "Catch AI-hallucinated (slopsquatted) packages, typosquats, and supply-chain risks in manifests, diffs, and install commands.",
+    entry: path.join(REPO_ROOT, "tools", "pkg-guard", "src", "cli.js"),
+    needsInstall: false,
+    example: "toolshed pkg-guard scan --diff main --verify",
+  },
+  {
     id: "prompt-shield",
     name: "prompt-shield",
     category: "Agent & Repo Guardrails",
