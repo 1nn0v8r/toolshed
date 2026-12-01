@@ -1,7 +1,7 @@
 {
   "name": "pkg-guard",
   "displayName": "pkg-guard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Stops Claude from installing hallucinated (slopsquatted), typosquatted or brand-new packages: a PreToolUse hook gates every install command and an MCP server lets Claude verify packages before suggesting them.",
   "author": {
     "name": "1nn0v8r",

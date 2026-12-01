@@ -2,7 +2,7 @@
 
 All notable changes to pkg-guard. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.1 - 2026-12-01
 
 ### Changed
 - Plugin hook now declares `node` as its command with the script path in `args`, instead of a shell command string, so it starts the same way on Windows, macOS and Linux.
