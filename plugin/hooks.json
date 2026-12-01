@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/tools/pkg-guard/src/hook.js\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

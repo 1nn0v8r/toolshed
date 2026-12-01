@@ -142,6 +142,26 @@ git clone https://github.com/1nn0v8r/toolshed.git
 cd toolshed
 ```
 
+### Option 0: Claude Code plugin (pkg-guard, no clone needed)
+
+Install the pkg-guard plugin straight from this repo. It adds a `PreToolUse` hook that blocks installs of hallucinated (slopsquatted) or typosquatted packages, asks before brand-new or deprecated ones, and ships a zero-dependency MCP server (`check_packages`, `check_install_command`, `scan_dependencies`) plus a `vet-dependencies` skill so Claude checks names before suggesting them.
+
+```text
+/plugin marketplace add 1nn0v8r/toolshed
+/plugin install pkg-guard@toolshed
+```
+
+To turn it on for everyone working in a repo, commit this to `.claude/settings.json` (each contributor still confirms the install once):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "toolshed": { "source": { "source": "github", "repo": "1nn0v8r/toolshed" } }
+  },
+  "enabledPlugins": { "pkg-guard@toolshed": true }
+}
+```
+
 ### Option 1: Visual Web UI installer (recommended)
 
 Launch the zero-dependency local dashboard (`http://127.0.0.1:4317`) to toggle MCP modules, connect your AI clients with one click, and browse CLI tools:

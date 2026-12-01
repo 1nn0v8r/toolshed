@@ -1,0 +1,28 @@
+{
+  "name": "pkg-guard",
+  "displayName": "pkg-guard",
+  "version": "0.2.2",
+  "description": "Stops Claude from installing hallucinated (slopsquatted), typosquatted or brand-new packages: a PreToolUse hook gates every install command and an MCP server lets Claude verify packages before suggesting them.",
+  "author": {
+    "name": "1nn0v8r",
+    "url": "https://github.com/1nn0v8r"
+  },
+  "icon": "./plugin/icon.png",
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#readme",
+  "documentationUrl": "https://github.com/1nn0v8r/toolshed/tree/main/tools/pkg-guard#use-it-inside-claude-code",
+  "supportUrl": "https://github.com/1nn0v8r/toolshed/issues",
+  "repository": "https://github.com/1nn0v8r/toolshed",
+  "license": "AGPL-3.0-only",
+  "keywords": ["supply-chain", "slopsquatting", "typosquatting", "security", "npm", "pypi", "cargo"],
+  "hooks": "./plugin/hooks.json",
+  "skills": "./plugin/skills/",
+  "mcpServers": {
+    "pkg-guard": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/tools/pkg-guard/src/mcp.js"],
+      "env": {
+        "CLAUDE_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}
