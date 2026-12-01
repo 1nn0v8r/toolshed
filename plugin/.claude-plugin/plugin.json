@@ -1,5 +1,5 @@
 {
-  "name": "toolshed",
+  "name": "dev-context",
   "version": "1.2.0",
   "description": "Token-efficient repo tools, git history, diagnostics trimming, test reporting, web fetch, optional read-only DB schema inspection, and supply-chain package checks in one MCP server.",
   "author": {

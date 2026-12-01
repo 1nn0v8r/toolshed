@@ -5,7 +5,7 @@ description: Vet npm, PyPI, crates.io and Go packages with toolshed supply-chain
 
 # Vet Dependencies
 
-Before recommending or installing any third-party package (via `npm`, `pnpm`, `yarn`, `bun`, `npx`, `pip`, `uv`, `poetry`, `cargo`, or `go get`), verify it with the `toolshed` MCP server's supply-chain tools:
+Before recommending or installing any third-party package (via `npm`, `pnpm`, `yarn`, `bun`, `npx`, `pip`, `uv`, `poetry`, `cargo`, or `go get`), verify it with the `dev-context` MCP server's supply-chain tools:
 
 1. **Before suggesting packages:** call `check_packages` with the package names and ecosystem (`npm`, `pypi`, `cargo`, or `go`).
 2. **Before running an install command:** call `check_install_command` with the exact shell command.

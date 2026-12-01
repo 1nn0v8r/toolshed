@@ -120,7 +120,7 @@ Status values: Experimental, Beta, Stable, Deprecated.
 
 ```text
 /plugin marketplace add 1nn0v8r/toolshed
-/plugin install toolshed@toolshed
+/plugin install dev-context@toolshed
 ```
 
 To enable it automatically for everyone working in a repository, add this to `.claude/settings.json`:
@@ -136,7 +136,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
     }
   },
   "enabledPlugins": {
-    "toolshed@toolshed": true
+    "dev-context@toolshed": true
   }
 }
 ```

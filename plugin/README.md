@@ -1,4 +1,4 @@
-# toolshed plugin for Claude Code
+# dev-context plugin for Claude Code (toolshed)
 
 Unified, token-efficient MCP server for Claude Code. Bundles all 7 modules of `dev-context-mcp` with zero `npm install` required:
 
@@ -16,7 +16,7 @@ Also includes the `vet-dependencies` skill, which prompts Claude to check packag
 
 ```text
 /plugin marketplace add 1nn0v8r/toolshed
-/plugin install toolshed@toolshed
+/plugin install dev-context@toolshed
 ```
 
 To enable the plugin for everyone working in a repository, add the marketplace and plugin to `.claude/settings.json`:
@@ -32,7 +32,7 @@ To enable the plugin for everyone working in a repository, add the marketplace a
     }
   },
   "enabledPlugins": {
-    "toolshed@toolshed": true
+    "dev-context@toolshed": true
   }
 }
 ```
