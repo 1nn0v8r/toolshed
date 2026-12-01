@@ -2,6 +2,11 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## Unreleased
+
+### Added
+- Claude Code plugin marketplace (`.claude-plugin/`): `/plugin marketplace add 1nn0v8r/toolshed` then `/plugin install pkg-guard@toolshed` adds pkg-guard's install-gating hook, its MCP server and a `vet-dependencies` skill.
+
 ## 1.1.0 - 2026-11-28
 
 ### Added

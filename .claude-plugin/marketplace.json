@@ -1,0 +1,18 @@
+{
+  "name": "toolshed",
+  "owner": {
+    "name": "1nn0v8r",
+    "url": "https://github.com/1nn0v8r"
+  },
+  "description": "Guardrails and context tools for AI-assisted coding from the toolshed repo.",
+  "plugins": [
+    {
+      "name": "pkg-guard",
+      "source": "./tools/pkg-guard",
+      "description": "Stops Claude from installing hallucinated (slopsquatted), typosquatted or brand-new packages: a PreToolUse hook gates every install command and an MCP server lets Claude verify packages before suggesting them.",
+      "version": "0.2.2",
+      "category": "security",
+      "tags": ["supply-chain", "slopsquatting", "typosquatting", "npm", "pypi", "cargo", "security"]
+    }
+  ]
+}
