@@ -158,6 +158,7 @@ async function checkPypi(name, baseUrl, timeoutMs, nowMs, fetchImpl) {
   const info = data?.info && typeof data.info === "object" ? data.info : {};
   const releases = data?.releases && typeof data.releases === "object" ? data.releases : {};
 
+  /** @type {string | null} */
   let earliest = null;
   for (const files of Object.values(releases)) {
     if (!Array.isArray(files)) continue;

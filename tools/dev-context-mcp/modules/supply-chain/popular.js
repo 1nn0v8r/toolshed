@@ -208,6 +208,7 @@ export function detectSquatCandidate(rawName, ecosystem) {
   }
 
   // 3. Damerau-Levenshtein edit distance check.
+  /** @type {string | null} */
   let bestTarget = null;
   let bestDist = Infinity;
   for (const pop of list) {
