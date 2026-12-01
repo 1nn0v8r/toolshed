@@ -1,6 +1,6 @@
 {
   "name": "pkg-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency CLI that catches AI-hallucinated (slopsquatted) packages, typosquats, and supply-chain risks in manifests, diffs, and install commands.",
   "type": "module",
   "bin": {

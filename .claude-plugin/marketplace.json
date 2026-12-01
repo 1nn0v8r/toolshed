@@ -10,7 +10,7 @@
       "name": "pkg-guard",
       "source": "./tools/pkg-guard",
       "description": "Stops Claude from installing hallucinated (slopsquatted), typosquatted or brand-new packages: a PreToolUse hook gates every install command and an MCP server lets Claude verify packages before suggesting them.",
-      "version": "0.2.2",
+      "version": "0.2.0",
       "category": "security",
       "tags": ["supply-chain", "slopsquatting", "typosquatting", "npm", "pypi", "cargo", "security"]
     }
