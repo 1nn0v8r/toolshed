@@ -4,7 +4,14 @@
   "description": "Zero-dependency CLI that catches AI-hallucinated (slopsquatted) packages, typosquats, and supply-chain risks in manifests, diffs, and install commands.",
   "type": "module",
   "bin": {
-    "pkg-guard": "src/cli.js"
+    "pkg-guard": "src/cli.js",
+    "pkg-guard-mcp": "src/mcp.js",
+    "pkg-guard-hook": "src/hook.js"
+  },
+  "exports": {
+    ".": "./src/api.js",
+    "./mcp-tools": "./src/mcp-tools.js",
+    "./package.json": "./package.json"
   },
   "files": [
     "src",
@@ -23,7 +30,9 @@
     "npm",
     "pypi",
     "guardrails",
-    "cli"
+    "cli",
+    "mcp",
+    "claude-code"
   ],
   "repository": {
     "type": "git",
@@ -35,8 +44,8 @@
     "url": "https://github.com/1nn0v8r/toolshed/issues"
   },
   "scripts": {
-    "test": "node --test test/pkg-guard.test.js",
-    "coverage": "node --test --experimental-test-coverage test/pkg-guard.test.js",
+    "test": "node --test test/pkg-guard.test.js test/mcp.test.js test/hook.test.js",
+    "coverage": "node --test --experimental-test-coverage test/pkg-guard.test.js test/mcp.test.js test/hook.test.js",
     "typecheck": "tsc -p jsconfig.json"
   },
   "devDependencies": {

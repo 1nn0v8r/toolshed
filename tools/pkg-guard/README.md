@@ -13,6 +13,7 @@ Zero-dependency CLI that catches AI-hallucinated (slopsquatted) packages, typosq
 - [Why](#why)
 - [Install](#install)
 - [Usage](#usage)
+- [Use it inside Claude Code](#use-it-inside-claude-code)
 - [Configuration](#configuration)
 - [Rules](#rules)
 - [Exit codes](#exit-codes)
@@ -115,6 +116,46 @@ pkg-guard scan --sarif > pkg-guard.sarif
 
 ---
 
+## Use it inside Claude Code
+
+pkg-guard plugs into AI assistants in three ways. All of them reuse the same rules and `.pkg-guard.json`, and none needs `npm install`.
+
+**1. Claude Code plugin (hook + MCP + skill).** From any project:
+
+```text
+/plugin marketplace add 1nn0v8r/toolshed
+/plugin install pkg-guard@toolshed
+```
+
+- A `PreToolUse` hook on `Bash` (`src/hook.js`) checks every package an install command would add (`npm`/`pnpm`/`yarn`/`bun add`, `npx`, `pip`/`uv`/`poetry`/`pipx`, `cargo add`, `go get`). Errors (`pkg.not-found`, `pkg.typosquat-suspect`, insecure URLs or registries) are denied with the reason, so Claude corrects the name itself. Warnings (new, low-maturity or deprecated packages) ask first. Registry outages never block unless `requireNetwork` is set. Commands that install nothing never touch the network, shell redirects such as `2>&1` are ignored, and `npx` of a binary already in `node_modules/.bin` is skipped.
+- The `pkg-guard` MCP server exposes `check_packages`, `check_install_command` and `scan_dependencies`.
+- The `vet-dependencies` skill tells Claude to check names before it suggests or adds them.
+
+**2. Standalone MCP server (any MCP client).** Zero dependencies, stdio:
+
+```bash
+claude mcp add pkg-guard -- node /path/to/toolshed/tools/pkg-guard/src/mcp.js
+```
+
+**3. Hook only, without the plugin.** Add this to `.claude/settings.json` (project) or `~/.claude/settings.json` (user):
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "node \"/abs/path/to/toolshed/tools/pkg-guard/src/hook.js\"", "timeout": 30 }]
+      }
+    ]
+  }
+}
+```
+
+**Library API.** `import { checkCommand, checkPackages, scanProject, formatReportText } from "pkg-guard"` returns structured reports without printing anything.
+
+---
+
 ## Configuration
 
 Generate a starter `.pkg-guard.json` in your repository root:
@@ -133,9 +174,17 @@ pkg-guard init
   "strict": false,
   "requireNetwork": false,
   "maxFileSizeKB": 1024,
-  "timeoutMs": 8000
+  "timeoutMs": 8000,
+  "hook": {
+    "warnings": "ask",
+    "offline": false,
+    "requireNetwork": false,
+    "timeoutMs": 5000
+  }
 }
 ```
+
+The optional `hook` section only affects the Claude Code hook: `warnings` sets what happens on warning-level findings (`ask`, `allow` or `deny`; errors always deny), `offline` skips registry lookups, `requireNetwork` denies when the registry cannot be reached, and `timeoutMs` caps each lookup (default 5000). `allowPackages`, `ignoreRules` and `minAgeDays` apply to the hook too.
 
 ### Inline suppressions
 

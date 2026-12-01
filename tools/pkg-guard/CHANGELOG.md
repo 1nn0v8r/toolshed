@@ -2,6 +2,16 @@
 
 All notable changes to pkg-guard. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+- Library API (`src/api.js`, package export `pkg-guard`): `checkCommand`, `checkPackages`, `scanProject`, `extractInstallTargets` and `formatReportText` return structured reports without printing.
+- Zero-dependency MCP server (`pkg-guard-mcp`, `src/mcp.js`) with `check_packages`, `check_install_command` and `scan_dependencies`, plus shared tool definitions in `src/mcp-tools.js`.
+- Claude Code `PreToolUse` hook (`pkg-guard-hook`, `src/hook.js`) that denies install commands adding hallucinated (404), typosquatted or insecure-URL packages and asks before brand-new, low-maturity or deprecated ones. Tuned with the new `hook` section of `.pkg-guard.json`.
+
+### Fixed
+- Install command parsing no longer reads shell redirects (`2>&1`, `> out.log`, `&>`, `1>&2`) or a trailing `&` as package names.
+
 ## 0.1.0 - 2026-12-01
 
 First release.
