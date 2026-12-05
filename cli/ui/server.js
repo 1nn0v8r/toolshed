@@ -18,6 +18,22 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(here, "index.html");
 
 /**
+ * Detect whether the Toolshed UI process is running inside a Linux container.
+ * Inside a container, os.homedir() points to /home/appuser (ephemeral container FS)
+ * rather than the user's host machine, so writing client configs would silently miss the host.
+ */
+export function isRunningInContainer() {
+  const flag = (process.env.TOOLSHED_CONTAINER || "").trim().toLowerCase();
+  if (flag === "1" || flag === "true") return true;
+  if (flag === "0" || flag === "false") return false;
+  if (process.platform !== "linux") return false;
+  return fs.existsSync("/.dockerenv") || fs.existsSync("/run/.containerenv");
+}
+
+const CONTAINER_CONNECT_ERROR =
+  "Toolshed UI is running inside a Docker container, so one-click connect cannot edit AI client configs on your host machine (it would only write inside /home/appuser). Run 'toolshed ui' or 'npm run ui' directly on your host, or copy the HTTP MCP snippet from the Config JSON tab.";
+
+/**
  * Read JSON body from an HTTP request (capped at 256 KB).
  * @param {http.IncomingMessage} req
  * @returns {Promise<Record<string, unknown>>}
@@ -96,13 +112,16 @@ function openUrlInBrowser(url) {
 
 /**
  * Build the HTTP server instance (exported separately for testing).
- * @param {{ homeDir?: string, cwd?: string }} [opts]
+ * @param {{ homeDir?: string, cwd?: string, inContainer?: boolean, mcpHttpUrl?: string }} [opts]
  */
 export function createUiServer(opts = {}) {
   const clientOpts = {
     homeDir: opts.homeDir,
     cwd: opts.cwd ?? process.cwd(),
   };
+  const inContainer = opts.inContainer ?? isRunningInContainer();
+  const mcpHttpUrl = opts.mcpHttpUrl ?? process.env.TOOLSHED_MCP_URL ?? "http://127.0.0.1:4318/mcp";
+  const allowContainerConnect = process.env.TOOLSHED_ALLOW_CONTAINER_CONNECT === "1";
 
   return http.createServer(async (req, res) => {
     if (!isLocalOriginAllowed(req)) {
@@ -128,6 +147,8 @@ export function createUiServer(opts = {}) {
           ok: true,
           cwd: toPosixPath(clientOpts.cwd),
           mcpEntry: toPosixPath(MCP_ENTRY),
+          inContainer,
+          mcpHttpUrl,
           install,
           modules: MCP_MODULES,
           clients,
@@ -140,9 +161,27 @@ export function createUiServer(opts = {}) {
         const modules = Array.isArray(body.modules) ? body.modules.map(String) : undefined;
         const databaseUrl = typeof body.databaseUrl === "string" ? body.databaseUrl : undefined;
         const repoRoot = typeof body.repoRoot === "string" ? body.repoRoot : undefined;
+        if (inContainer && !allowContainerConnect) {
+          sendJson(res, 200, {
+            ok: true,
+            transport: "http",
+            snippet: {
+              mcpServers: {
+                "dev-context": {
+                  url: mcpHttpUrl,
+                  headers: {
+                    Authorization: "Bearer <MCP_AUTH_TOKEN>",
+                  },
+                },
+              },
+            },
+          });
+          return;
+        }
         const entry = buildServerEntry({ modules, databaseUrl, repoRoot });
         sendJson(res, 200, {
           ok: true,
+          transport: "stdio",
           snippet: { mcpServers: { "dev-context": entry } },
         });
         return;
@@ -156,6 +195,10 @@ export function createUiServer(opts = {}) {
       }
 
       if (method === "POST" && url.pathname === "/api/connect") {
+        if (inContainer && !allowContainerConnect) {
+          sendJson(res, 400, { ok: false, error: CONTAINER_CONNECT_ERROR });
+          return;
+        }
         const body = await readJsonBody(req);
         const clientId = String(body.clientId || "");
         const modules = Array.isArray(body.modules) ? body.modules.map(String) : undefined;
@@ -184,6 +227,10 @@ export function createUiServer(opts = {}) {
       }
 
       if (method === "POST" && url.pathname === "/api/disconnect") {
+        if (inContainer && !allowContainerConnect) {
+          sendJson(res, 400, { ok: false, error: CONTAINER_CONNECT_ERROR });
+          return;
+        }
         const body = await readJsonBody(req);
         const clientId = String(body.clientId || "");
         const result = disconnectClient(clientId, clientOpts);

@@ -180,6 +180,56 @@ describe("toolshed Web UI server", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("blocks container-local connect/disconnect and returns HTTP MCP snippet in container mode", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "toolshed-ui-docker-"));
+    const homeDir = path.join(tmp, "home");
+    const cwd = path.join(tmp, "repo");
+    fs.mkdirSync(homeDir, { recursive: true });
+    fs.mkdirSync(cwd, { recursive: true });
+
+    const server = createUiServer({
+      homeDir,
+      cwd,
+      inContainer: true,
+      mcpHttpUrl: "http://127.0.0.1:4318/mcp",
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+    const addr = server.address();
+    assert.ok(addr && typeof addr === "object");
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const stateRes = await fetch(`${base}/api/state`);
+      const state = await stateRes.json();
+      assert.equal(state.inContainer, true);
+      assert.equal(state.mcpHttpUrl, "http://127.0.0.1:4318/mcp");
+
+      const previewRes = await fetch(`${base}/api/preview-config`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modules: ["core"] }),
+      });
+      const preview = await previewRes.json();
+      assert.equal(preview.ok, true);
+      assert.equal(preview.transport, "http");
+      assert.equal(preview.snippet.mcpServers["dev-context"].url, "http://127.0.0.1:4318/mcp");
+
+      const connectRes = await fetch(`${base}/api/connect`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clientId: "antigravity", modules: ["core"] }),
+      });
+      assert.equal(connectRes.status, 400);
+      const connectErr = await connectRes.json();
+      assert.equal(connectErr.ok, false);
+      assert.match(connectErr.error, /Docker container/i);
+      assert.equal(fs.existsSync(path.join(homeDir, ".gemini", "config", "mcp_config.json")), false);
+    } finally {
+      server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("toolshed CLI binary", () => {
