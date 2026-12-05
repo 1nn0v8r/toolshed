@@ -21,6 +21,8 @@ RUN useradd -r -u 10001 -m appuser \
     && mkdir -p /workspace && chown -R appuser:appuser /app /workspace
 USER appuser
 
+ENV TOOLSHED_CONTAINER=1
+
 EXPOSE 4317 3000
 
 CMD ["node", "bin/toolshed.js", "ui", "--host", "0.0.0.0", "--port", "4317", "--no-open"]

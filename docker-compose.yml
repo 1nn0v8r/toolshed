@@ -18,6 +18,8 @@ services:
     environment:
       TOOLSHED_UI_HOST: 0.0.0.0
       TOOLSHED_UI_PORT: "4317"
+      TOOLSHED_CONTAINER: "1"
+      TOOLSHED_MCP_URL: "http://127.0.0.1:${MCP_PORT:-4318}/mcp"
     ports:
       - "127.0.0.1:${TOOLSHED_UI_PORT:-4317}:4317"
     healthcheck:

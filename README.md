@@ -148,13 +148,13 @@ npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%40
 toolshed ui
 ```
 
-**With Docker (GHCR):**
+**With Docker (GHCR - dashboard preview / HTTP MCP):**
 
 ```bash
 docker run --rm -p 127.0.0.1:4317:4317 ghcr.io/1nn0v8r/toolshed:latest
 ```
 
-Then open **http://127.0.0.1:4317** in your browser.
+Then open **http://127.0.0.1:4317** in your browser. Note: one-click local AI client setup requires running `toolshed ui` or `npm run ui` directly on your host machine so it can edit your host client configs (a container cannot write to your host home directory).
 
 ---
 

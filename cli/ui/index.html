@@ -530,6 +530,20 @@
     .faint { color: var(--ink-faint); }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+    .banner-warn {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(245, 166, 35, 0.4);
+      background: rgba(245, 166, 35, 0.08);
+      color: var(--ink);
+      font-size: var(--text-sm);
+      line-height: 1.5;
+    }
+    .banner-warn.show { display: block; }
+    .banner-warn strong { color: var(--amber); }
+
     .tool-list {
       display: flex;
       flex-wrap: wrap;
@@ -837,6 +851,10 @@
             </div>
           </div>
 
+          <div class="banner-warn" id="container-banner-clients">
+            <strong>Running inside Docker container:</strong> One-click Connect is disabled because this container only sees <span class="mono">/home/appuser</span>, not your host machine's AI client configs (Windows/macOS/Linux). Run <span class="mono">npm run ui</span> or <span class="mono">toolshed ui</span> directly on your host to auto-connect clients, or copy the HTTP MCP config from the <button class="btn btn-quiet btn-sm" data-jump="config" style="margin-left:4px;">Config JSON</button> tab.
+          </div>
+
           <div class="panel">
             <table class="ledger">
               <thead>
@@ -858,7 +876,7 @@
             <div>
               <div class="eyebrow">Manual Setup</div>
               <h1>Config JSON</h1>
-              <p>Live configuration generated from your current module selection.</p>
+              <p id="config-subtitle">Live configuration generated from your current module selection.</p>
             </div>
             <button class="btn" id="btn-copy-snippet">Copy JSON</button>
           </div>
@@ -1017,19 +1035,23 @@
     }
 
     function render() {
-      const { install, modules, clients, mcpEntry } = state;
+      const { install, modules, clients, mcpEntry, inContainer, mcpHttpUrl } = state;
 
       const statusEl = document.getElementById("mcp-status");
       statusEl.textContent = install.mcp.ready ? "MCP Ready" : "Needs Build";
       statusEl.className = "status " + (install.mcp.ready ? "ok" : "warn");
 
       document.getElementById("stat-mcp").textContent = install.mcp.ready ? "Ready" : "Not Built";
-      const connectedCount = clients.filter((c) => c.connected).length;
-      document.getElementById("stat-clients").textContent = `${connectedCount} / ${clients.length}`;
+      const connectedCount = inContainer ? 0 : clients.filter((c) => c.connected).length;
+      document.getElementById("stat-clients").textContent = inContainer ? "Host only" : `${connectedCount} / ${clients.length}`;
       document.getElementById("stat-clis").textContent = String(install.cliTools.length);
-      document.getElementById("nav-client-count").textContent = `${connectedCount}/${clients.length}`;
+      document.getElementById("nav-client-count").textContent = inContainer ? "Host" : `${connectedCount}/${clients.length}`;
       document.getElementById("nav-cli-count").textContent = String(install.cliTools.length);
-      document.getElementById("entry-path-hint").textContent = mcpEntry;
+      document.getElementById("entry-path-hint").textContent = inContainer ? (mcpHttpUrl || "http://127.0.0.1:4318/mcp") : mcpEntry;
+      document.getElementById("container-banner-clients").classList.toggle("show", Boolean(inContainer));
+      document.getElementById("config-subtitle").textContent = inContainer
+        ? "Container mode: connect your host AI client to the dev-context-mcp HTTP endpoint, or run 'toolshed ui' on your host for local stdio."
+        : "Live configuration generated from your current module selection.";
 
       // Overview: Modules table
       const ovMods = document.getElementById("overview-modules-body");
@@ -1051,8 +1073,8 @@
       ovClients.innerHTML = "";
       for (const c of clients) {
         const tr = document.createElement("tr");
-        const stClass = c.connected ? "ok" : c.detected ? "warn" : "";
-        const stLabel = c.connected ? "Connected" : c.detected ? "Detected" : "Not found";
+        const stClass = inContainer ? "warn" : c.connected ? "ok" : c.detected ? "warn" : "";
+        const stLabel = inContainer ? "Host only" : c.connected ? "Connected" : c.detected ? "Detected" : "Not found";
         tr.innerHTML = `
           <td><strong>${c.name}</strong></td>
           <td class="mono muted">${c.configPath}</td>
@@ -1101,9 +1123,9 @@
       clientBody.innerHTML = "";
       for (const c of clients) {
         const tr = document.createElement("tr");
-        const stClass = c.parseError ? "err" : c.connected ? "ok" : c.detected ? "warn" : "";
-        const stLabel = c.parseError ? "JSON Error" : c.connected ? "Connected" : c.detected ? "Detected" : "Not found";
-        const modsNote = c.configuredModules
+        const stClass = inContainer ? "warn" : c.parseError ? "err" : c.connected ? "ok" : c.detected ? "warn" : "";
+        const stLabel = inContainer ? "Host only" : c.parseError ? "JSON Error" : c.connected ? "Connected" : c.detected ? "Detected" : "Not found";
+        const modsNote = !inContainer && c.configuredModules
           ? `<div class="muted" style="font-size:12px; margin-top:3px;">Modules: <span class="mono">${c.configuredModules.join(", ")}</span></div>`
           : "";
         tr.innerHTML = `
@@ -1119,8 +1141,8 @@
           <td><span class="status ${stClass}">${stLabel}</span></td>
           <td style="text-align:right;">
             <div class="row" style="justify-content:flex-end;">
-              <button class="btn btn-sm" data-connect="${c.id}">${c.connected ? "Update" : "Connect"}</button>
-              ${c.connected ? `<button class="btn btn-danger btn-sm" data-disconnect="${c.id}">Disconnect</button>` : ""}
+              <button class="btn btn-sm" data-connect="${c.id}" ${inContainer ? 'disabled title="Run toolshed ui on your host machine to connect local AI clients"' : ""}>${c.connected && !inContainer ? "Update" : "Connect"}</button>
+              ${c.connected && !inContainer ? `<button class="btn btn-danger btn-sm" data-disconnect="${c.id}">Disconnect</button>` : ""}
             </div>
           </td>
         `;
