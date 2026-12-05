@@ -1,9 +1,12 @@
-# Creates a GitHub Release with npm tarball (.tgz) and (for root toolshed releases)
-# a Docker image published to GitHub Container Registry (ghcr.io).
-#
-# Supported tags:
-#   - toolshed@1.0.0 or v1.0.0   -> root toolshed release (.tgz + ghcr.io Docker image)
-#   - <tool>@<version>           -> per-tool release (e.g. dev-context-mcp@4.0.0, .tgz attached)
+# Creates a GitHub Release with:
+#   - Root toolshed releases (toolshed@<ver> or v<ver>):
+#       * Windows self-contained .msi installer (x64, bundled Node 22 + Start Menu UI shortcut)
+#       * macOS self-contained .pkg installers (arm64 + x64, bundled Node 22)
+#       * Linux self-contained .deb and .rpm packages (x64, bundled Node 22)
+#       * npm tarball (.tgz) + SHA256SUMS.txt
+#       * Docker image published to GitHub Container Registry (ghcr.io)
+#   - Per-tool releases (<tool>@<ver>, e.g. dev-context-mcp@4.1.0):
+#       * npm tarball (.tgz) + SHA256SUMS.txt
 
 name: release
 
@@ -18,8 +21,12 @@ permissions:
   packages: write
 
 jobs:
-  release:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.tag.outputs.kind }}
+      tool: ${{ steps.tag.outputs.tool }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@v5
 
@@ -83,7 +90,13 @@ jobs:
           let notes = lines.slice(start + 1, end).join("\n").trim();
           const ownerLower = REPO.toLowerCase();
           if (KIND === "root") {
-            notes += `\n\n### Install\n- **npm tarball:** Download the attached \`.tgz\` and run \`npm install -g ./toolshed-${VERSION}.tgz\`\n- **Docker (GHCR):** \`docker pull ghcr.io/${ownerLower}:${VERSION}\`\n`;
+            notes += `\n\n### Install (self-contained OS packages - no Node.js required)\n` +
+              `- **Windows (.msi):** Download \`toolshed-${VERSION}-win-x64.msi\`, double-click to install, then launch **Toolshed UI** from the Start Menu or run \`toolshed ui\`.\n` +
+              `- **macOS (.pkg):** Download \`toolshed-${VERSION}-macos-arm64.pkg\` (Apple Silicon) or \`toolshed-${VERSION}-macos-x64.pkg\` (Intel), install, then run \`toolshed ui\`.\n` +
+              `- **Debian / Ubuntu (.deb):** \`sudo apt install ./toolshed_${VERSION}_amd64.deb\` then run \`toolshed ui\`.\n` +
+              `- **Fedora / RHEL / openSUSE (.rpm):** \`sudo dnf install ./toolshed-${VERSION}-1.x86_64.rpm\` then run \`toolshed ui\`.\n` +
+              `- **npm tarball:** Download \`toolshed-${VERSION}.tgz\` and run \`npm install -g ./toolshed-${VERSION}.tgz\`.\n` +
+              `- **Docker (GHCR):** \`docker pull ghcr.io/${ownerLower}:${VERSION}\`\n`;
           } else {
             notes += `\n\n### Install\n- **npm tarball:** Download the attached \`.tgz\` and run \`npm install -g ./${TOOL}-${VERSION}.tgz\`\n`;
           }
@@ -91,16 +104,16 @@ jobs:
           EOF
 
       - name: Build and pack tarball
-        id: pack
         env:
           KIND: ${{ steps.tag.outputs.kind }}
           TOOL: ${{ steps.tag.outputs.tool }}
         run: |
+          mkdir -p release-assets
           if [ "$KIND" = "root" ]; then
             npm --prefix tools/dev-context-mcp ci --ignore-scripts
             npm --prefix tools/dev-context-mcp run build
             tgz=$(npm pack --silent | tail -n 1)
-            echo "tarball=$tgz" >> "$GITHUB_OUTPUT"
+            mv "$tgz" release-assets/
           else
             cd "tools/$TOOL"
             if [ -f package-lock.json ]; then
@@ -110,11 +123,109 @@ jobs:
               npm run build
             fi
             tgz=$(npm pack --silent | tail -n 1)
-            echo "tarball=tools/$TOOL/$tgz" >> "$GITHUB_OUTPUT"
+            mv "$tgz" ../../release-assets/
           fi
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-tarball
+          path: release-assets/*
+
+  package-windows:
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'root'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install WiX v5 CLI
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Stage Windows x64 bundle
+        run: node packaging/stage.mjs --target win-x64 --out dist/stage-win-x64
+
+      - name: Build Windows .msi installer
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: pwsh -File packaging/build-msi.ps1 -Version "$env:VERSION" -StageDir dist/stage-win-x64 -OutFile "dist/toolshed-$env:VERSION-win-x64.msi"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-windows
+          path: dist/*.msi
+
+  package-macos:
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'root'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Stage and build macOS arm64 & x64 .pkg installers
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node packaging/stage.mjs --target darwin-arm64 --out dist/stage-darwin-arm64
+          bash packaging/build-macos-pkg.sh "$VERSION" dist/stage-darwin-arm64 "dist/toolshed-${VERSION}-macos-arm64.pkg"
+
+          node packaging/stage.mjs --target darwin-x64 --out dist/stage-darwin-x64
+          bash packaging/build-macos-pkg.sh "$VERSION" dist/stage-darwin-x64 "dist/toolshed-${VERSION}-macos-x64.pkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-macos
+          path: dist/*.pkg
+
+  package-linux:
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'root'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install rpmbuild
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+
+      - name: Stage and build Linux .deb and .rpm packages
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node packaging/stage.mjs --target linux-x64 --out dist/stage-linux-x64
+          bash packaging/build-linux-deb.sh "$VERSION" dist/stage-linux-x64 "dist/toolshed_${VERSION}_amd64.deb"
+          bash packaging/build-linux-rpm.sh "$VERSION" dist/stage-linux-x64 "dist/toolshed-${VERSION}-1.x86_64.rpm"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-linux
+          path: |
+            dist/*.deb
+            dist/*.rpm
+
+  docker:
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'root'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Log in to GitHub Container Registry
-        if: steps.tag.outputs.kind == 'root'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -122,9 +233,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image to GHCR
-        if: steps.tag.outputs.kind == 'root'
         env:
-          VERSION: ${{ steps.tag.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
           IMAGE="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
@@ -132,11 +242,38 @@ jobs:
           docker push "${IMAGE}:${VERSION}"
           docker push "${IMAGE}:latest"
 
+  publish:
+    needs: [prepare, package-windows, package-macos, package-linux, docker]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: .
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: asset-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          TOOL: ${{ steps.tag.outputs.tool }}
-          VERSION: ${{ steps.tag.outputs.version }}
-          TARBALL: ${{ steps.pack.outputs.tarball }}
-        run: gh release create "$TAG" "$TARBALL" --title "$TOOL $VERSION" --notes-file release-notes.md --verify-tag
+          TOOL: ${{ needs.prepare.outputs.tool }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release create "$TAG" release-assets/* --title "$TOOL $VERSION" --notes-file release-notes.md --verify-tag

@@ -188,10 +188,12 @@ export function getClients(opts = {}) {
  *   includeTypeStdio?: boolean,
  *   zedFormat?: boolean,
  *   entryPath?: string,
+ *   nodePath?: string,
  * }} [options]
  */
 export function buildServerEntry(options = {}) {
   const entry = toPosixPath(options.entryPath ?? MCP_ENTRY);
+  const bundledNode = options.nodePath ?? process.env.TOOLSHED_BUNDLED_NODE;
   /** @type {Record<string, string>} */
   const env = {};
 
@@ -207,7 +209,7 @@ export function buildServerEntry(options = {}) {
 
   /** @type {Record<string, unknown>} */
   const serverDef = {
-    command: "node",
+    command: bundledNode && bundledNode.trim() ? toPosixPath(bundledNode.trim()) : "node",
     args: [entry],
   };
   if (options.includeTypeStdio) {

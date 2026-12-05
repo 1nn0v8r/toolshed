@@ -114,7 +114,18 @@ Status values: Experimental, Beta, Stable, Deprecated.
 
 **Prerequisites:** [Node.js 20+](https://nodejs.org) (and `git` for git-aware tools), or Docker.
 
-### Fastest: Install in one command (no clone required)
+### Fastest: Install in one step (no clone required)
+
+**Native OS installers (self-contained, no Node.js required):**
+
+Download the installer for your OS from [GitHub Releases](https://github.com/1nn0v8r/toolshed/releases/latest):
+
+- **Windows:** `toolshed-<version>-win-x64.msi` (adds `toolshed` to `PATH` + **Toolshed UI** Start Menu shortcut)
+- **macOS:** `toolshed-<version>-macos-arm64.pkg` (Apple Silicon) or `toolshed-<version>-macos-x64.pkg` (Intel)
+- **Debian / Ubuntu:** `sudo apt install ./toolshed_<version>_amd64.deb`
+- **Fedora / RHEL / openSUSE:** `sudo dnf install ./toolshed-<version>-1.x86_64.rpm`
+
+Then launch **Toolshed UI** from your app launcher or run `toolshed ui`.
 
 **With Claude Code Plugin Marketplace (zero `npm install`):**
 
@@ -144,7 +155,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.2.0/toolshed-1.2.0.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.3.0/toolshed-1.3.0.tgz
 toolshed ui
 ```
 
