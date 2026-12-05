@@ -2,6 +2,19 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.3.0 - 2026-12-06
+
+### Added
+- Self-contained native OS installer packages built and attached to GitHub Releases (bundled Node.js 22 runtime, no prerequisites required):
+  - Windows `.msi` (`toolshed-<ver>-win-x64.msi`) via WiX v5 with per-user install, `PATH` integration, and a Start Menu **Toolshed UI** shortcut.
+  - macOS `.pkg` (`toolshed-<ver>-macos-arm64.pkg` and `toolshed-<ver>-macos-x64.pkg`) installing to `/usr/local/lib/toolshed` and `/usr/local/bin/toolshed`.
+  - Linux `.deb` (`toolshed_<ver>_amd64.deb`) and `.rpm` (`toolshed-<ver>-1.x86_64.rpm`) installing to `/opt/toolshed`, `/usr/local/bin/toolshed`, and `/usr/share/applications/toolshed.desktop`.
+  - `SHA256SUMS.txt` checksums for all release assets.
+- `TOOLSHED_BUNDLED_NODE` support in `cli/clients.js` so one-click AI client configs point at the bundled Node runtime when installed via native OS packages.
+
+### Fixed
+- Prevented `toolshed-ui` inside Docker from silently writing to `/home/appuser` and falsely reporting host AI clients as Connected; container mode now displays a warning banner, disables container-local connect, and generates the HTTP MCP config snippet (#84, #85).
+
 ## 1.2.0 - 2026-12-01
 
 ### Added

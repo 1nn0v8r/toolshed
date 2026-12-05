@@ -113,6 +113,17 @@ describe("client config manager", () => {
   it("builds forward-slash paths in server entries", () => {
     const entry = buildServerEntry({ modules: ["core"], entryPath: MCP_ENTRY });
     assert.ok(!String(entry.args[0]).includes("\\"));
+    assert.equal(entry.command, "node");
+  });
+
+  it("uses bundled node binary when nodePath or TOOLSHED_BUNDLED_NODE is provided", () => {
+    const entry = buildServerEntry({
+      modules: ["core"],
+      entryPath: MCP_ENTRY,
+      nodePath: path.join(REPO_ROOT, "runtime", "node.exe"),
+    });
+    assert.ok(String(entry.command).endsWith("/runtime/node.exe"));
+    assert.ok(!String(entry.command).includes("\\"));
   });
 });
 
