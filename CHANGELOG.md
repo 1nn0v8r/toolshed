@@ -2,6 +2,11 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.3.1 - 2026-12-06
+
+### Fixed
+- Windows `.msi` release packaging: extract bundled Node.js with Windows built-in `tar` instead of `Expand-Archive` to avoid PS5/PS7 module conflicts on `windows-latest` (#88).
+
 ## 1.3.0 - 2026-12-06
 
 ### Added
