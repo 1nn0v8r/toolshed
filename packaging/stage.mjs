@@ -126,11 +126,7 @@ async function stageNodeRuntime(target, nodeVersion, stageDir) {
       const runtimeDir = path.join(stageDir, "runtime");
       fs.mkdirSync(runtimeDir, { recursive: true });
       if (process.platform === "win32") {
-        run("powershell", [
-          "-NoProfile",
-          "-Command",
-          `Expand-Archive -Path '${archivePath}' -DestinationPath '${tmpDir}' -Force`,
-        ]);
+        run("tar", ["-xf", archivePath, "-C", tmpDir, `${folderName}/node.exe`]);
       } else {
         run("unzip", ["-q", archivePath, `${folderName}/node.exe`, "-d", tmpDir]);
       }
