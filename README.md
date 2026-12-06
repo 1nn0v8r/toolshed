@@ -155,7 +155,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.3.2/toolshed-1.3.2.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.3.3/toolshed-1.3.3.tgz
 toolshed ui
 ```
 

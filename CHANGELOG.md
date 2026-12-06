@@ -2,6 +2,11 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.3.3 - 2026-12-06
+
+### Fixed
+- Fixed GitHub Actions step `if:` expression for optional Azure Trusted Signing in `.github/workflows/release.yml` (check via step output instead of direct `secrets.*` reference).
+
 ## 1.3.2 - 2026-12-06
 
 ### Added
