@@ -2,6 +2,13 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.3.2 - 2026-12-06
+
+### Added
+- Silent Windows GUI tray launcher (`toolshed-ui.exe`) for the `.msi` installer: launches Toolshed UI with no terminal window, reuses an already-running instance on port `4317`, and adds a system tray menu (**Open Toolshed UI** / **Exit Toolshed**).
+- Multi-resolution `packaging/toolshed.ico` icon embedded in `toolshed-ui.exe`, Start Menu shortcut, system tray, and Windows Installed Apps (`ARPPRODUCTICON`).
+- Conditional Windows code signing in `.github/workflows/release.yml` supporting both Azure Trusted Signing and PFX certificates (`signtool.exe`).
+
 ## 1.3.1 - 2026-12-06
 
 ### Fixed

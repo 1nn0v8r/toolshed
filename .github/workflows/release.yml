@@ -156,7 +156,39 @@ jobs:
       - name: Build Windows .msi installer
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: pwsh -File packaging/build-msi.ps1 -Version "$env:VERSION" -StageDir dist/stage-win-x64 -OutFile "dist/toolshed-$env:VERSION-win-x64.msi"
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $certArgs = @()
+          if ($env:WINDOWS_CERT_PFX_BASE64) {
+            $certPath = Join-Path $env:RUNNER_TEMP "toolshed-codesign.pfx"
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+            $certArgs += @("-CertFile", $certPath)
+            if ($env:WINDOWS_CERT_PASSWORD) {
+              $certArgs += @("-CertPassword", $env:WINDOWS_CERT_PASSWORD)
+            }
+          }
+          try {
+            pwsh -File packaging/build-msi.ps1 -Version "$env:VERSION" -StageDir dist/stage-win-x64 -OutFile "dist/toolshed-$env:VERSION-win-x64.msi" @certArgs
+          } finally {
+            if ($certPath -and (Test-Path $certPath)) { Remove-Item -Force $certPath }
+          }
+
+      - name: Sign Windows .msi with Azure Trusted Signing (if configured)
+        if: ${{ secrets.AZURE_SIGNING_ENDPOINT != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_SIGNING_PROFILE != '' }}
+        uses: azure/trusted-signing-action@v0.5.9
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: dist
+          files-folder-filter: "*.msi"
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
 
       - uses: actions/upload-artifact@v4
         with:
