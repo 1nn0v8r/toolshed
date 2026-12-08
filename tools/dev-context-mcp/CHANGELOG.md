@@ -2,6 +2,11 @@
 
 All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+- Local token usage and savings ledger (`~/.toolshed/usage.jsonl`, opt-out via `TOOLSHED_TRACK_USAGE=0`) recording `tokensSpent`, `baselineTokens`, `tokensSaved`, and latency for every tool call (#93).
+
 ## 4.1.0 - 2026-12-01
 
 ### Added

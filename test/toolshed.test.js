@@ -241,6 +241,54 @@ describe("toolshed Web UI server", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("measures real module schema tokens and serves /api/usage and /api/usage/reset", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "toolshed-usage-"));
+    const homeDir = path.join(tmp, "home");
+    const cwd = path.join(tmp, "repo");
+    const usageFile = path.join(tmp, "usage.jsonl");
+    fs.mkdirSync(homeDir, { recursive: true });
+    fs.mkdirSync(cwd, { recursive: true });
+
+    const nowIso = new Date().toISOString();
+    fs.writeFileSync(
+      usageFile,
+      [
+        JSON.stringify({ ts: nowIso, source: "mcp", tool: "read_file_range", module: "core", tokensSpent: 300, baselineTokens: 1500, tokensSaved: 1200, durationMs: 12, isError: false }),
+        JSON.stringify({ ts: nowIso, source: "mcp", tool: "get_git_status", module: "core", tokensSpent: 100, baselineTokens: 100, tokensSaved: 0, durationMs: 25, isError: false }),
+      ].join("\n") + "\n",
+      "utf8"
+    );
+
+    const server = createUiServer({ homeDir, cwd, usageFile });
+    await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+    const addr = server.address();
+    assert.ok(addr && typeof addr === "object");
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const state = await (await fetch(`${base}/api/state`)).json();
+      assert.equal(state.ok, true);
+      assert.ok(typeof state.mcpVersion === "string" && state.mcpVersion.length > 0);
+      assert.ok(state.modules.every((m) => typeof m.schemaTokens === "number" && m.schemaTokens > 0));
+
+      const usage = await (await fetch(`${base}/api/usage?range=24h`)).json();
+      assert.equal(usage.ok, true);
+      assert.equal(usage.totalCalls, 2);
+      assert.equal(usage.tokensSpent, 400);
+      assert.equal(usage.baselineTokens, 1600);
+      assert.equal(usage.tokensSaved, 1200);
+      assert.equal(usage.savingsPct, 75);
+      assert.equal(usage.byTool[0].tool, "read_file_range");
+
+      const reset = await (await fetch(`${base}/api/usage/reset`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
+      assert.equal(reset.ok, true);
+      assert.equal(reset.totalCalls, 0);
+    } finally {
+      server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("toolshed CLI binary", () => {
