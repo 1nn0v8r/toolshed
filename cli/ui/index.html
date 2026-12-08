@@ -1451,6 +1451,8 @@
     };
 
     load();
+    const initialHash = location.hash.replace(/^#/, "");
+    if (VIEW_TITLES[initialHash]) switchView(initialHash);
   </script>
 </body>
 </html>

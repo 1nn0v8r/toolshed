@@ -125,9 +125,7 @@ Download the installer for your OS from [GitHub Releases](https://github.com/1nn
 - **Debian / Ubuntu:** `sudo apt install ./toolshed_<version>_amd64.deb`
 - **Fedora / RHEL / openSUSE:** `sudo dnf install ./toolshed-<version>-1.x86_64.rpm`
 
-Then launch **Toolshed UI** from your app launcher or run `toolshed ui`.
-
-> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [SECURITY.md](SECURITY.md#code-signing-policy) for our code signing and privacy policy.
+Then launch **Toolshed UI** from your app launcher or run `toolshed ui`. All release assets include `SHA256SUMS.txt` checksums (see [SECURITY.md](SECURITY.md) for verification and local-only privacy details).
 
 **With Claude Code Plugin Marketplace (zero `npm install`):**
 
@@ -182,7 +180,7 @@ cd toolshed
 
 ### Option 1: Visual Web UI installer (recommended)
 
-Launch the zero-dependency local dashboard (`http://127.0.0.1:4317`) to toggle MCP modules, connect your AI clients with one click, and browse CLI tools:
+Launch the zero-dependency local dashboard (`http://127.0.0.1:4317`) to toggle MCP modules with measured schema token counts, connect your AI clients with one click, track real tokens spent and saved per tool call, and browse CLI tools:
 
 ```bash
 npm run ui
@@ -190,6 +188,13 @@ npm run ui
 
 <p align="center">
   <img src="docs/images/ui-overview.png" alt="toolshed Web UI Overview showing unified dev-context-mcp status, active tool count, and module summary" width="100%">
+</p>
+
+<p align="center">
+  <strong>Live Token Usage &amp; Savings Ledger</strong> (stored locally in <code>~/.toolshed/usage.jsonl</code>, opt-out via <code>TOOLSHED_TRACK_USAGE=0</code>)
+</p>
+<p align="center">
+  <img src="docs/images/ui-usage.png" alt="toolshed Web UI Token Usage dashboard showing real tool calls, tokens spent, tokens saved, reduction percentage, and per-tool breakdown" width="100%">
 </p>
 
 <details>
