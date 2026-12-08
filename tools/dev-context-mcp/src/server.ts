@@ -31,6 +31,7 @@ import {
   getExtensionToolModule,
   handleExtensionTool,
 } from "./modules.js";
+import { measureResultChars, recordToolUsage } from "./usage.js";
 
 const exec = promisify(execCb);
 
@@ -251,6 +252,43 @@ export function createServer(session: Session): Server {
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const toolName = request.params.name;
     const args = getArgs(request);
+    const startedAt = Date.now();
+    const moduleName = isWebTool(toolName) ? "web" : (getExtensionToolModule(toolName) ?? "core");
+    let baselineChars = 0;
+    const addBaseline = (chars: number) => {
+      if (Number.isFinite(chars) && chars > 0) baselineChars += chars;
+    };
+
+    try {
+      const result = await executeTool(toolName, args, addBaseline);
+      const outputChars = measureResultChars(result);
+      const isError = Boolean(result && typeof result === "object" && (result as { isError?: unknown }).isError);
+      recordToolUsage({
+        tool: toolName,
+        module: moduleName,
+        outputChars,
+        baselineChars: baselineChars > 0 ? baselineChars : undefined,
+        durationMs: Date.now() - startedAt,
+        isError,
+      });
+      return result;
+    } catch (err) {
+      recordToolUsage({
+        tool: toolName,
+        module: moduleName,
+        outputChars: err instanceof Error ? err.message.length : String(err).length,
+        durationMs: Date.now() - startedAt,
+        isError: true,
+      });
+      throw err;
+    }
+  });
+
+  async function executeTool(
+    toolName: string,
+    args: Record<string, unknown>,
+    addBaseline: (chars: number) => void
+  ) {
 
     // Capability guard, block disabled tiers before doing any work.
     const denied = capabilityError(session, toolName);
@@ -495,6 +533,7 @@ export function createServer(session: Session): Server {
       const filePath = safePath(root, inputPath);
       const raw = await readFile(filePath, "utf8");
       if (raw.length > 500_000) throw new Error("File too large.");
+      addBaseline(raw.length);
 
       const lines = raw.split(/\r?\n/);
       if (startLine > lines.length) {
@@ -539,6 +578,7 @@ export function createServer(session: Session): Server {
           parts.push(`File: ${inputPath}\n[TOO LARGE TO READ]`);
           continue;
         }
+        addBaseline(raw.length);
 
         const lines = raw.split(/\r?\n/);
         const limited = lines.slice(0, maxLinesEach).join("\n");
@@ -591,6 +631,7 @@ export function createServer(session: Session): Server {
       const filePath = safePath(root, inputPath);
       const raw = await readFile(filePath, "utf8");
       if (raw.length > 500_000) throw new Error("File too large.");
+      addBaseline(raw.length);
 
       const lines = raw.split(/\r?\n/);
       const limited = lines.slice(0, maxLines).join("\n");
@@ -797,6 +838,7 @@ export function createServer(session: Session): Server {
           return { content: [{ type: "text", text: `Document not found: ${requestedPath}` }], isError: true };
         }
         const raw = await readFile(safe, "utf8");
+        addBaseline(raw.length);
         const title = extractTitle(raw, requestedPath);
         const docType = classifyType(requestedPath);
         const keyRules = extractKeyRules(raw);
@@ -1308,7 +1350,7 @@ export function createServer(session: Session): Server {
     }
 
     throw new Error(`Unknown tool: ${toolName}`);
-  });
+  }
 
   return server;
 }

@@ -13,6 +13,12 @@ import {
   toPosixPath,
 } from "../clients.js";
 import { ensureCliToolReady, ensureMcpReady, getInstallStatus } from "../installer.js";
+import {
+  getMcpPackageVersion,
+  getUsageSummary,
+  measureModuleSchemaTokens,
+  resetUsage,
+} from "../usage.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(here, "index.html");
@@ -112,7 +118,7 @@ function openUrlInBrowser(url) {
 
 /**
  * Build the HTTP server instance (exported separately for testing).
- * @param {{ homeDir?: string, cwd?: string, inContainer?: boolean, mcpHttpUrl?: string }} [opts]
+ * @param {{ homeDir?: string, cwd?: string, inContainer?: boolean, mcpHttpUrl?: string, usageFile?: string }} [opts]
  */
 export function createUiServer(opts = {}) {
   const clientOpts = {
@@ -122,6 +128,7 @@ export function createUiServer(opts = {}) {
   const inContainer = opts.inContainer ?? isRunningInContainer();
   const mcpHttpUrl = opts.mcpHttpUrl ?? process.env.TOOLSHED_MCP_URL ?? "http://127.0.0.1:4318/mcp";
   const allowContainerConnect = process.env.TOOLSHED_ALLOW_CONTAINER_CONNECT === "1";
+  const usageFile = opts.usageFile;
 
   return http.createServer(async (req, res) => {
     if (!isLocalOriginAllowed(req)) {
@@ -143,16 +150,36 @@ export function createUiServer(opts = {}) {
       if (method === "GET" && url.pathname === "/api/state") {
         const install = getInstallStatus();
         const clients = detectClientStatuses(clientOpts);
+        const schema = await measureModuleSchemaTokens();
+        const modulesWithSchema = MCP_MODULES.map((m) => ({
+          ...m,
+          schemaTokens: schema.perModule[m.id] ?? m.toolCount * 95,
+        }));
         sendJson(res, 200, {
           ok: true,
           cwd: toPosixPath(clientOpts.cwd),
           mcpEntry: toPosixPath(MCP_ENTRY),
+          mcpVersion: getMcpPackageVersion(),
+          schemaMeasured: schema.measured,
           inContainer,
           mcpHttpUrl,
           install,
-          modules: MCP_MODULES,
+          modules: modulesWithSchema,
           clients,
         });
+        return;
+      }
+
+      if (method === "GET" && url.pathname === "/api/usage") {
+        const range = url.searchParams.get("range") || "all";
+        const summary = getUsageSummary({ filePath: usageFile, range });
+        sendJson(res, 200, { ok: true, ...summary });
+        return;
+      }
+
+      if (method === "POST" && url.pathname === "/api/usage/reset") {
+        const resReset = resetUsage(usageFile);
+        sendJson(res, 200, { ok: true, ...resReset, ...getUsageSummary({ filePath: usageFile, range: "all" }) });
         return;
       }
 

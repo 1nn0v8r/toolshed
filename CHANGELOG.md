@@ -2,6 +2,13 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.4.0 - 2026-12-08
+
+### Added
+- Real per-module MCP schema token measurement in Toolshed UI (`cli/usage.js`), replacing the static `toolCount * 95` estimate and dynamically reading the `dev-context-mcp` version from `package.json`.
+- Local token usage and savings ledger (`~/.toolshed/usage.jsonl`) in `dev-context-mcp` (`tools/dev-context-mcp/src/usage.ts`) tracking `tokensSpent`, `baselineTokens`, `tokensSaved`, and latency per tool call (disable with `TOOLSHED_TRACK_USAGE=0`).
+- **Token Usage** dashboard tab in Toolshed UI (`GET /api/usage?range=24h|7d|all`, `POST /api/usage/reset`) showing total calls, tokens spent, tokens saved, reduction percentage, per-tool breakdown, and recent calls.
+
 ## 1.3.3 - 2026-12-06
 
 ### Fixed
