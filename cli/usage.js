@@ -145,9 +145,15 @@ export function getUsageSummary(opts = {}) {
   );
   const recent = entries.slice(-20).reverse();
 
+  const home = os.homedir();
+  const displayFile =
+    home && filePath.toLowerCase().startsWith(home.toLowerCase())
+      ? "~" + filePath.slice(home.length).replace(/\\/g, "/")
+      : filePath.replace(/\\/g, "/");
+
   return {
     range,
-    usageFile: filePath,
+    usageFile: displayFile,
     totalCalls: entries.length,
     tokensSpent,
     baselineTokens,

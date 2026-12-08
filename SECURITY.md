@@ -20,13 +20,9 @@ Only the latest released version of each tool receives security fixes.
 
 Some tools are powerful by design. For example, dev-context-mcp over stdio can run shell commands as the local user, because it only serves the assistant on your own machine. Reports are most useful when they show a tool doing something outside its documented security model, such as escaping its path sandbox, bypassing HTTP authentication or capability tiers, or reaching private network addresses through its SSRF guard.
 
-## Code signing policy
+## Release verification
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-- **Build & signing pipeline:** All official Windows installers and binaries are built directly from tagged commits in this repository via GitHub Actions (`.github/workflows/release.yml`).
-- **Committers & reviewers:** Repository maintainers of `1nn0v8r/toolshed`.
-- **Approvers:** Repository owner (`1nn0v8r`).
+All official installers and tarballs are built directly from tagged commits via GitHub Actions (`.github/workflows/release.yml`) and published with `SHA256SUMS.txt` checksums on GitHub Releases.
 
 ## Privacy
 

@@ -96,8 +96,7 @@ jobs:
               `- **Debian / Ubuntu (.deb):** \`sudo apt install ./toolshed_${VERSION}_amd64.deb\` then run \`toolshed ui\`.\n` +
               `- **Fedora / RHEL / openSUSE (.rpm):** \`sudo dnf install ./toolshed-${VERSION}-1.x86_64.rpm\` then run \`toolshed ui\`.\n` +
               `- **npm tarball:** Download \`toolshed-${VERSION}.tgz\` and run \`npm install -g ./toolshed-${VERSION}.tgz\`.\n` +
-              `- **Docker (GHCR):** \`docker pull ghcr.io/${ownerLower}:${VERSION}\`\n\n` +
-              `Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).\n`;
+              `- **Docker (GHCR):** \`docker pull ghcr.io/${ownerLower}:${VERSION}\`\n`;
           } else {
             notes += `\n\n### Install\n- **npm tarball:** Download the attached \`.tgz\` and run \`npm install -g ./${TOOL}-${VERSION}.tgz\`\n`;
           }
