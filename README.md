@@ -127,6 +127,8 @@ Download the installer for your OS from [GitHub Releases](https://github.com/1nn
 
 Then launch **Toolshed UI** from your app launcher or run `toolshed ui`.
 
+> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [SECURITY.md](SECURITY.md#code-signing-policy) for our code signing and privacy policy.
+
 **With Claude Code Plugin Marketplace (zero `npm install`):**
 
 ```text
