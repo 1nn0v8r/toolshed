@@ -10,6 +10,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -743,10 +744,12 @@ describe("hardened HTTP mode", () => {
   });
   after(async () => {
     await client?.close();
-    proc?.kill();
+    // Windows keeps the folder locked until the server has exited.
+    if (proc && proc.exitCode === null && proc.kill()) await once(proc, "exit");
     web?.server.closeAllConnections();
     web?.server.close();
-    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // The sync version does not retry a locked folder on Node 20.
+    await fs.promises.rm(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   test("write and shell tools are neither listed nor callable", async () => {

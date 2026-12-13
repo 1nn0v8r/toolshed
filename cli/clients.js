@@ -285,19 +285,82 @@ function stripCodexServerSections(raw) {
 }
 
 /**
+ * Settings in the existing dev-context TOML sections that an update must keep, as raw lines.
+ * @param {string} raw
+ * @returns {{ main: string[], env: Array<{ key: string, line: string }> }}
+ */
+function readCodexExtras(raw) {
+  /** @type {string[]} */
+  const main = [];
+  /** @type {Array<{ key: string, line: string }>} */
+  const env = [];
+  let section = "";
+  let inArgs = false;
+  for (const line of raw.split(/\r?\n/)) {
+    if (inArgs) {
+      inArgs = !/\]\s*(?:#.*)?$/.test(line);
+      continue;
+    }
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      section = header[1].trim().replaceAll('"', "");
+      continue;
+    }
+    if (!line.trim()) continue;
+    const key = line.match(/^\s*([\w-]+)\s*=/)?.[1] ?? "";
+    if (section === `mcp_servers.${SERVER_KEY}`) {
+      if (key === "args") inArgs = !/\]\s*(?:#.*)?$/.test(line);
+      else if (key === "env") {
+        // An inline table cannot sit next to the [....env] section written below.
+        for (const m of line.matchAll(/([\w-]+)\s*=\s*("(?:[^"\\]|\\.)*"|'[^']*')/g)) env.push({ key: m[1], line: `${m[1]} = ${m[2]}` });
+      } else if (key !== "command" && key !== "url") main.push(line);
+    } else if (section === `mcp_servers.${SERVER_KEY}.env`) {
+      env.push({ key, line });
+    }
+  }
+  return { main, env };
+}
+
+/**
+ * Put a fresh entry over an existing one. Only what starts the server changes: other
+ * settings (allow lists, timeouts, disabled flags, extra arguments, env) are kept.
+ * @param {unknown} existing
+ * @param {Record<string, unknown>} entry
+ * @returns {Record<string, unknown>}
+ */
+export function mergeServerEntry(existing, entry) {
+  if (!existing || typeof existing !== "object" || Array.isArray(existing)) return entry;
+  const { command, args, env, url, serverUrl, httpUrl, headers, type, ...kept } = /** @type {Record<string, any>} */ (existing);
+  const merged = { ...kept, ...entry };
+  // A remote entry's type (http, sse) does not fit a local command.
+  if (type === "stdio" && !merged.type) merged.type = type;
+  const oldArgs = Array.isArray(args) ? args : [];
+  const script = oldArgs.findIndex((a) => /\.(?:js|mjs|cjs|ts)$/.test(String(a)));
+  if (script >= 0) merged.args = [.../** @type {unknown[]} */ (entry.args), ...oldArgs.slice(script + 1)];
+  const oldEnv = env && typeof env === "object" && !Array.isArray(env) ? env : {};
+  const allEnv = { ...oldEnv, .../** @type {object} */ (entry.env ?? {}) };
+  if (Object.keys(allEnv).length) merged.env = allEnv;
+  else if (env !== undefined) merged.env = env;
+  return merged;
+}
+
+/**
  * Render the Codex TOML section for dev-context.
  * @param {Record<string, unknown>} entry
+ * @param {ReturnType<typeof readCodexExtras>} [extras]
  */
-function renderCodexTomlSection(entry) {
+function renderCodexTomlSection(entry, extras = { main: [], env: [] }) {
   const args = Array.isArray(entry.args) ? entry.args.map((a) => tomlString(String(a))).join(", ") : "";
   const lines = [
     `[mcp_servers.${SERVER_KEY}]`,
     `command = ${tomlString(String(entry.command || "node"))}`,
     `args = [${args}]`,
+    ...extras.main,
   ];
-  const env = entry.env && typeof entry.env === "object" ? /** @type {Record<string, string>} */ (entry.env) : null;
-  if (env && Object.keys(env).length > 0) {
-    lines.push("", `[mcp_servers.${SERVER_KEY}.env]`);
+  const env = entry.env && typeof entry.env === "object" ? /** @type {Record<string, string>} */ (entry.env) : {};
+  const keptEnv = extras.env.filter((e) => !(e.key in env));
+  if (keptEnv.length || Object.keys(env).length > 0) {
+    lines.push("", `[mcp_servers.${SERVER_KEY}.env]`, ...keptEnv.map((e) => e.line));
     for (const [k, v] of Object.entries(env)) {
       lines.push(`${k} = ${tomlString(v)}`);
     }
@@ -306,12 +369,43 @@ function renderCodexTomlSection(entry) {
 }
 
 /**
+ * Describe the dev-context copy a client entry starts, without exposing env values.
+ * @param {{ command?: unknown, args?: unknown, url?: unknown, env?: unknown } | null} entry
+ */
+export function describeServer(entry) {
+  const none = { serverPath: null, serverMissing: false, serverVersion: null, usesThisInstall: false, hasSearchProvider: false };
+  if (!entry || typeof entry !== "object") return none;
+  const env = entry.env && typeof entry.env === "object" ? /** @type {Record<string, unknown>} */ (entry.env) : {};
+  const hasSearchProvider = Boolean(env.TAVILY_API_KEY || env.SEARXNG_URL);
+  const args = Array.isArray(entry.args) ? entry.args.map(String) : [];
+  const script = args.find((a) => /\.(?:js|mjs|cjs|ts)$/.test(a) && path.isAbsolute(a));
+  if (!script) return { ...none, hasSearchProvider };
+
+  const serverPath = toPosixPath(script);
+  const same = (/** @type {string} */ p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  let serverVersion = null;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(script), "..", "package.json"), "utf8"));
+    if (pkg.name === "dev-context-mcp" && typeof pkg.version === "string") serverVersion = pkg.version;
+  } catch {
+    // No readable package.json next to the server: the version stays unknown.
+  }
+  return {
+    serverPath,
+    serverMissing: !fs.existsSync(script),
+    serverVersion,
+    usesThisInstall: same(serverPath) === same(toPosixPath(MCP_ENTRY)),
+    hasSearchProvider,
+  };
+}
+
+/**
  * Inspect Codex TOML file for an existing [mcp_servers.dev-context] block.
  * @param {string} filePath
  */
 function inspectCodexToml(filePath) {
   if (!fs.existsSync(filePath)) {
-    return { exists: false, connected: false, configuredModules: null, hasDatabaseUrl: false };
+    return { exists: false, connected: false, configuredModules: null, hasDatabaseUrl: false, entry: null };
   }
   const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
   let connected = false;
@@ -319,12 +413,18 @@ function inspectCodexToml(filePath) {
   /** @type {string[] | null} */
   let configuredModules = null;
   let hasDatabaseUrl = false;
+  let inMainSection = false;
+  /** @type {string[]} */
+  let args = [];
+  /** @type {Record<string, string>} */
+  const env = {};
 
   for (const line of lines) {
     const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
     if (header) {
       const sec = header[1].trim();
-      if (sec === `mcp_servers.${SERVER_KEY}` || sec === `mcp_servers."${SERVER_KEY}"`) {
+      inMainSection = sec === `mcp_servers.${SERVER_KEY}` || sec === `mcp_servers."${SERVER_KEY}"`;
+      if (inMainSection) {
         connected = true;
         inEnvSection = false;
       } else if (sec === `mcp_servers.${SERVER_KEY}.env` || sec === `mcp_servers."${SERVER_KEY}".env`) {
@@ -334,7 +434,12 @@ function inspectCodexToml(filePath) {
       }
       continue;
     }
+    if (inMainSection && /^\s*args\s*=/.test(line)) {
+      args = [...line.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[2] ?? m[1].replace(/\\(.)/g, "$1"));
+    }
     if (inEnvSection) {
+      const key = line.match(/^\s*(TAVILY_API_KEY|SEARXNG_URL)\s*=\s*["'][^"']/)?.[1];
+      if (key) env[key] = "set";
       const modMatch = line.match(/^\s*MCP_MODULES\s*=\s*"([^"]*)"/);
       if (modMatch) {
         configuredModules = modMatch[1].split(",").map((s) => s.trim()).filter(Boolean);
@@ -344,7 +449,7 @@ function inspectCodexToml(filePath) {
       }
     }
   }
-  return { exists: true, connected, configuredModules, hasDatabaseUrl };
+  return { exists: true, connected, configuredModules, hasDatabaseUrl, entry: connected ? { args, env } : null };
 }
 
 /**
@@ -364,6 +469,7 @@ export function detectClientStatuses(opts = {}) {
         connected: info.connected,
         configuredModules: info.configuredModules,
         hasDatabaseUrl: info.hasDatabaseUrl,
+        ...describeServer(info.entry),
         parseError: null,
       };
     }
@@ -386,6 +492,7 @@ export function detectClientStatuses(opts = {}) {
       connected: Boolean(currentEntry),
       configuredModules,
       hasDatabaseUrl: Boolean(currentEntry && currentEntry.env && currentEntry.env.DATABASE_URL),
+      ...describeServer(currentEntry),
       parseError: error,
     };
   });
@@ -409,22 +516,25 @@ export function connectClient(clientId, options = {}) {
   const client = getClients(options).find((c) => c.id === clientId);
   if (!client) throw new Error(`Unknown client: ${clientId}`);
 
-  const repoRoot = options.repoRoot || (client.needsRepoRoot ? (options.cwd ?? process.cwd()) : undefined);
-  const entry = buildServerEntry({
-    modules: options.modules,
-    repoRoot,
-    databaseUrl: options.databaseUrl,
-    includeTypeStdio: Boolean(client.includeTypeStdio),
-    zedFormat: Boolean(client.zedFormat),
-    entryPath: options.entryPath,
-  });
+  /** @param {boolean} hasRepoRoot whether the client already has a REPO_ROOT to keep */
+  const build = (hasRepoRoot) =>
+    buildServerEntry({
+      modules: options.modules,
+      repoRoot: options.repoRoot || (client.needsRepoRoot && !hasRepoRoot ? (options.cwd ?? process.cwd()) : undefined),
+      databaseUrl: options.databaseUrl,
+      includeTypeStdio: Boolean(client.includeTypeStdio),
+      zedFormat: Boolean(client.zedFormat),
+      entryPath: options.entryPath,
+    });
 
   fs.mkdirSync(path.dirname(client.configPath), { recursive: true });
 
   if (client.format === "toml") {
     const existing = fs.existsSync(client.configPath) ? fs.readFileSync(client.configPath, "utf8") : "";
     const cleaned = stripCodexServerSections(existing);
-    const section = renderCodexTomlSection(entry);
+    const extras = readCodexExtras(existing);
+    const entry = build(extras.env.some((e) => e.key === "REPO_ROOT"));
+    const section = renderCodexTomlSection(entry, extras);
     const next = cleaned ? `${cleaned}\n\n${section}\n` : `${section}\n`;
     fs.writeFileSync(client.configPath, next, "utf8");
     return { clientId: client.id, name: client.name, configPath: client.configPath, entry };
@@ -439,8 +549,11 @@ export function connectClient(clientId, options = {}) {
     data[client.rootKey] = {};
   }
 
+  const current = data[client.rootKey][SERVER_KEY];
+  const entry = mergeServerEntry(current, build(Boolean(current?.env?.REPO_ROOT)));
   data[client.rootKey][SERVER_KEY] = entry;
-  fs.writeFileSync(client.configPath, JSON.stringify(data, null, 2) + "\n", "utf8");
+  const indent = fs.existsSync(client.configPath) ? fs.readFileSync(client.configPath, "utf8").match(/\{\r?\n([ \t]+)"/)?.[1] : undefined;
+  fs.writeFileSync(client.configPath, JSON.stringify(data, null, indent ?? 2) + "\n", "utf8");
 
   return {
     clientId: client.id,

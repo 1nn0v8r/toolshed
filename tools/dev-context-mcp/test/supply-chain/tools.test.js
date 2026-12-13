@@ -1,6 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import {
   formatReportText,
   scanProject,
 } from "../../modules/supply-chain/api.js";
+import { parseFileContent } from "../../modules/supply-chain/parsers.js";
 import { TOOL_DEFINITIONS, handleTool } from "../../modules/supply-chain/tools.js";
 
 const NOW = Date.parse("2026-12-01T00:00:00Z");
@@ -125,4 +127,33 @@ test("handleTool: bad input is an error result, never a throw", async (t) => {
   assert.equal((await handleTool("check_packages", { packages: ["x"], ecosystem: "maven" }, root)).isError, true);
   assert.equal((await handleTool("check_install_command", {}, root)).isError, true);
   assert.equal((await handleTool("nope", {}, root)).isError, true);
+});
+
+/** @param {string} file @param {string[]} lines */
+const found = (file, lines) => parseFileContent(file, lines.join("\n")).deps.map((d) => `${d.line}:${d.name}`);
+
+test("commands continued with a backslash: every package is found, on its own line", () => {
+  assert.deepEqual(found("Dockerfile", ["RUN npm install playwright@^1 \\", "    && npx playwright install --with-deps chromium \\", "    && chmod -R a+rx /x"]), ["1:playwright", "2:playwright"]);
+  assert.deepEqual(found("Dockerfile", ["RUN pip install \\", "    requests==2.0 \\", "    # a comment", "    flask", "RUN echo done"]), ["2:requests", "4:flask"]);
+  assert.deepEqual(found("setup.sh", ["npm install -D \\", "  left \\", "  right", "npm install other"]), ["2:left", "3:right", "4:other"]);
+  assert.deepEqual(found("setup.sh", ["if true; then \\", "  npm install inner; \\", "fi"]), ["2:inner"]);
+  assert.deepEqual(found("setup.sh", ["npm install last \\"]), ["1:last"]);
+  assert.deepEqual(parseFileContent("setup.sh", "npm install \\\r\n  crlf\r\n").deps.map((d) => d.name), ["crlf"]);
+  assert.deepEqual(extractInstallTargets("npm install \\\n  one \\\n  two").deps.map((d) => d.name), ["one", "two"]);
+});
+
+test("scan_dependencies checks a package added on a continued line", async (t) => {
+  const root = tmpDir(t);
+  const git = (/** @type {string[]} */ ...args) => execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "pipe" });
+  git("init", "-q");
+  fs.writeFileSync(path.join(root, "Dockerfile"), "RUN npm install \\\n  express\n");
+  git("add", "-A");
+  git("commit", "-qm", "one");
+  fs.writeFileSync(path.join(root, "Dockerfile"), "RUN npm install \\\n  express \\\n  ghost-pkg\n");
+  const opts = { fetchImpl: fakeFetch(["ghost-pkg", "\\"]), nowMs: NOW };
+  for (const args of [{ verify: true }, { verify: true, diffRef: "HEAD" }]) {
+    const text = (await handleTool("scan_dependencies", args, root, opts)).content[0].text;
+    assert.match(text, /Dockerfile:3\]: Package "ghost-pkg" does not exist/);
+    assert.match(text, /1 error/);
+  }
 });

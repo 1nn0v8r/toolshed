@@ -9,10 +9,12 @@ import { CLI_TOOLS, MCP_MODULES, MCP_ENTRY, REPO_ROOT } from "../cli/catalog.js"
 import {
   buildServerEntry,
   connectClient,
+  describeServer,
   detectClientStatuses,
   disconnectClient,
 } from "../cli/clients.js";
 import { createUiServer } from "../cli/ui/server.js";
+import { buildUsageSeries, getActiveModules } from "../cli/usage.js";
 
 describe("toolshed catalog", () => {
   it("points every CLI tool entry to an existing file", () => {
@@ -288,6 +290,148 @@ describe("toolshed Web UI server", () => {
       server.close();
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe("overview data", () => {
+  /** @param {(dir: string) => void | Promise<void>} fn */
+  const inTmp = async (fn) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "toolshed-overview-"));
+    try {
+      await fn(dir);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  /** @param {string} dir @param {string} version */
+  const fakeServer = (dir, version) => {
+    fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "dev-context-mcp", version }));
+    fs.writeFileSync(path.join(dir, "dist", "server.js"), "");
+    return path.join(dir, "dist", "server.js");
+  };
+
+  it("describes which dev-context copy a client runs", () => inTmp((dir) => {
+    const old = describeServer({ command: "node", args: [fakeServer(dir, "3.0.0")], env: { TAVILY_API_KEY: "k" } });
+    assert.equal(old.serverVersion, "3.0.0");
+    assert.equal(old.usesThisInstall, false);
+    assert.equal(old.serverMissing, false);
+    assert.equal(old.hasSearchProvider, true);
+    assert.equal(describeServer({ args: [path.join(dir, "gone", "dist", "server.js")] }).serverMissing, true);
+    assert.equal(describeServer({ args: [MCP_ENTRY] }).usesThisInstall, true);
+    for (const entry of [null, {}, { url: "http://127.0.0.1:4318/mcp" }, { args: "bad" }, { args: ["server.js"] }]) {
+      const d = describeServer(/** @type {any} */ (entry));
+      assert.deepEqual([d.serverPath, d.serverMissing, d.serverVersion], [null, false, null]);
+    }
+  }));
+
+  it("reads the real state of JSON and TOML clients and never returns their keys", () => inTmp(async (dir) => {
+    const script = fakeServer(path.join(dir, "old"), "4.0.0");
+    fs.mkdirSync(path.join(dir, ".codex"));
+    fs.writeFileSync(path.join(dir, ".codex", "config.toml"), `[mcp_servers.other]\nargs = ["/x/other.js"]\n\n[mcp_servers.dev-context]\ncommand = "node"\nargs = [${JSON.stringify(script)}]\n\n[mcp_servers.dev-context.env]\nTAVILY_API_KEY = "toml-secret"\n`);
+    fs.mkdirSync(path.join(dir, ".cursor"));
+    fs.writeFileSync(path.join(dir, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { "dev-context": { command: "node", args: [script], env: { MCP_MODULES: "core,db", SEARXNG_URL: "json-secret", DATABASE_URL: "db-secret" } } } }));
+    const server = createUiServer({ homeDir: dir, cwd: dir, inContainer: false });
+    await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+    try {
+      const addr = /** @type {import("node:net").AddressInfo} */ (server.address());
+      const text = await (await fetch(`http://127.0.0.1:${addr.port}/api/state`)).text();
+      assert.doesNotMatch(text, /-secret/);
+      const state = JSON.parse(text);
+      for (const id of ["codex", "cursor"]) {
+        const c = state.clients.find((x) => x.id === id);
+        assert.deepEqual([c.connected, c.serverVersion, c.hasSearchProvider], [true, "4.0.0", true], id);
+      }
+      assert.equal(typeof state.toolshedVersion, "string");
+      assert.equal(typeof state.playwrightInstalled, "boolean");
+      assert.ok(state.activeModules.includes("db") && state.activeModules.includes("git-history"));
+    } finally {
+      server.close();
+    }
+  }));
+
+  it("keeps a client's own settings when it is updated", () => inTmp((dir) => {
+    const opts = { homeDir: dir, cwd: dir, entryPath: "/new/dist/server.js" };
+    const file = path.join(dir, ".cursor", "mcp.json");
+    const write = (entry, indent = 2) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ other: 1, mcpServers: { a: { command: "x" }, "dev-context": entry } }, null, indent));
+    };
+    const update = (extra = {}) => {
+      connectClient("cursor", { ...opts, ...extra });
+      const d = JSON.parse(fs.readFileSync(file, "utf8"));
+      assert.deepEqual([d.other, d.mcpServers.a], [1, { command: "x" }]);
+      return d.mcpServers["dev-context"];
+    };
+
+    write({ command: "npx", args: ["tsx", "/old/src/server.ts", "--flag"], env: [], alwaysAllow: ["grep"], disabled: false, timeout: 60 }, "\t");
+    const roo = update();
+    assert.match(roo.args[0], /new\/dist\/server\.js$/);
+    assert.deepEqual(roo.args.slice(1), ["--flag"]);
+    assert.notEqual(roo.command, "npx");
+    assert.deepEqual([roo.alwaysAllow, roo.disabled, roo.timeout, roo.env], [["grep"], false, 60, []]);
+    assert.match(fs.readFileSync(file, "utf8"), /^\{\n\t"other"/);
+
+    const env = { TAVILY_API_KEY: "k", DATABASE_URL: "postgres://x", REPO_ROOT: "/mine", MCP_MODULES: "core,db" };
+    write({ command: "node", args: ["/old/dist/server.js"], env });
+    assert.deepEqual(update().env, env);
+    assert.deepEqual(update({ modules: ["core"] }).env, { ...env, MCP_MODULES: "core" });
+
+    write({ type: "http", url: "http://127.0.0.1:4318/mcp", headers: { Authorization: "x" } });
+    assert.deepEqual(Object.keys(update()).sort(), ["args", "command"]);
+    assert.deepEqual(update(), update(), "updating twice changes nothing");
+  }));
+
+  it("keeps Codex TOML settings when it is updated", () => inTmp((dir) => {
+    const file = path.join(dir, ".codex", "config.toml");
+    fs.mkdirSync(path.dirname(file));
+    const opts = { homeDir: dir, cwd: dir, entryPath: "/new/dist/server.js" };
+    fs.writeFileSync(file, 'model = "m"\n\n[mcp_servers.dev-context]\ncommand = "npx"\nargs = [\n  "tsx",\n  "/old/server.ts",\n]\nstartup_timeout_sec = 30 # slow disk\n\n[mcp_servers.dev-context.env]\nTAVILY_API_KEY = "k"\nMCP_MODULES = "core,db"\n\n[tui]\ntheme = "dark"\n');
+    connectClient("codex", opts);
+    const t = fs.readFileSync(file, "utf8");
+    for (const keep of ['model = "m"', "startup_timeout_sec = 30 # slow disk", 'TAVILY_API_KEY = "k"', 'MCP_MODULES = "core,db"', '[tui]\ntheme = "dark"']) assert.ok(t.includes(keep), keep);
+    assert.ok(!t.includes("tsx") && !t.includes("/old/"));
+    assert.equal(t.split("[mcp_servers.dev-context]").length, 2);
+    assert.equal(t.split("[mcp_servers.dev-context.env]").length, 2);
+    connectClient("codex", { ...opts, modules: ["core"] });
+    const again = fs.readFileSync(file, "utf8");
+    assert.equal(again.match(/MCP_MODULES/g)?.length, 1);
+    assert.ok(again.includes('MCP_MODULES = "core"') && again.includes("startup_timeout_sec = 30"));
+
+    fs.writeFileSync(file, '[mcp_servers.dev-context]\ncommand = "node"\nargs = ["/old/server.js"]\nenv = { TAVILY_API_KEY = "k" }\n');
+    connectClient("codex", opts);
+    const inline = fs.readFileSync(file, "utf8");
+    assert.ok(!/^env = /m.test(inline) && inline.includes('TAVILY_API_KEY = "k"'));
+  }));
+
+  it("counts only modules that connected clients have on", () => {
+    const c = (over) => ({ connected: true, configuredModules: null, hasDatabaseUrl: false, ...over });
+    assert.deepEqual(getActiveModules([]), []);
+    assert.deepEqual(getActiveModules([c({ connected: false })]), []);
+    assert.deepEqual(getActiveModules([c({ configuredModules: ["web", "core"] })]), ["core", "web"]);
+    assert.ok(!getActiveModules([c({})]).includes("db"));
+    assert.ok(getActiveModules([c({ hasDatabaseUrl: true })]).includes("db"));
+    assert.equal(getActiveModules([c({ configuredModules: ["all"] })]).length, 7);
+  });
+
+  it("groups usage into periods without gaps and loses no call in range", () => {
+    const now = new Date(2026, 11, 13, 22, 30).getTime();
+    const at = (d, h) => ({ ts: new Date(2026, 11, d, h).toISOString(), tokensSpent: 10, tokensSaved: 5 });
+    const entries = [at(10, 0), at(10, 23), at(12, 9), at(13, 22)];
+    const all = buildUsageSeries(entries, "all", now);
+    assert.equal(all.bucket, "day");
+    assert.deepEqual(all.points.map((p) => p.calls), [0, 0, 0, 2, 0, 1, 1]);
+    assert.equal(all.points.reduce((n, p) => n + p.tokensSpent, 0), 40);
+    const day = buildUsageSeries([at(13, 22), at(13, 1)], "24h", now);
+    assert.deepEqual([day.bucket, day.points.length, day.points[24].calls, day.points[3].calls], ["hour", 25, 1, 1]);
+    // The oldest call each rolling range can contain still gets a bar.
+    for (const [range, ms] of /** @type {Array<[string, number]>} */ ([["24h", 86_400_000], ["7d", 7 * 86_400_000]])) {
+      const oldest = { ts: new Date(now - ms + 1000).toISOString(), tokensSpent: 1, tokensSaved: 0 };
+      assert.equal(buildUsageSeries([oldest], range, now).points[0].calls, 1, range);
+    }
+    assert.equal(buildUsageSeries([at(1, 5), { ts: new Date(2025, 0, 1).toISOString(), tokensSpent: 1, tokensSaved: 0 }], "all", now).points.length, 30);
+    assert.equal(buildUsageSeries([], "all", now).points.length, 7);
+    assert.equal(buildUsageSeries([{ ts: "bad", tokensSpent: 1, tokensSaved: 0 }], "all", now).points.length, 7);
   });
 });
 

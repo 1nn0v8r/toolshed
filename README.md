@@ -187,7 +187,7 @@ npm run ui
 ```
 
 <p align="center">
-  <img src="docs/images/ui-overview.png" alt="toolshed Web UI Overview showing unified dev-context-mcp status, active tool count, and module summary" width="100%">
+  <img src="docs/images/ui-overview.png" alt="toolshed Web UI Overview with sample data: tokens saved, tool calls, tools on, connected AI clients, what needs attention, and tokens by day" width="100%">
 </p>
 
 <p align="center">

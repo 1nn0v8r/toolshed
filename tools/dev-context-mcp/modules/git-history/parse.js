@@ -42,12 +42,15 @@ export function splitLines(text) {
 }
 
 /**
- * Unix seconds to YYYY-MM-DD (UTC).
+ * Unix seconds to YYYY-MM-DD in the given git timezone, like `--date=short`.
  * @param {number} secs
+ * @param {string} [tz] Offset such as "+0200". Default UTC.
  * @returns {string}
  */
-export function isoDate(secs) {
-  return new Date(secs * 1000).toISOString().slice(0, 10);
+export function isoDate(secs, tz = "+0000") {
+  const m = tz.match(/^([+-])(\d{2})(\d{2})$/);
+  const offset = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 3600 + Number(m[3]) * 60) : 0;
+  return new Date((secs + offset) * 1000).toISOString().slice(0, 10);
 }
 
 /**
@@ -124,6 +127,7 @@ export function parseBlamePorcelain(stdout) {
   /** @type {BlameInfo | null} */
   let current = null;
   let finalLine = 0;
+  let authorTime = 0;
   const header = /^([0-9a-f]{40}) \d+ (\d+)(?: \d+)?$/;
   for (const raw of splitLines(stdout)) {
     const line = raw;
@@ -157,7 +161,10 @@ export function parseBlamePorcelain(stdout) {
     }
     if (!current) continue;
     if (line.startsWith("author ")) current.author = line.slice(7);
-    else if (line.startsWith("author-time ")) current.date = isoDate(Number(line.slice(12)));
+    else if (line.startsWith("author-time ")) {
+      authorTime = Number(line.slice(12));
+      current.date = isoDate(authorTime);
+    } else if (line.startsWith("author-tz ")) current.date = isoDate(authorTime, line.slice(10).trim());
     else if (line.startsWith("summary ")) current.subject = line.slice(8);
   }
   return groups;

@@ -36,6 +36,10 @@
       --amber: #f5a623;
       --emerald: #10b981;
 
+      /* Chart series, checked for colour blindness and contrast on --surface */
+      --series-saved: #10b981;
+      --series-spent: #3987e5;
+
       --body: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -85,6 +89,9 @@
       --red-wash: rgba(229, 72, 77, 0.08);
       --amber: #d97706;
       --emerald: #059669;
+
+      --series-saved: #059669;
+      --series-spent: #2a78d6;
 
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
       --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.1);
@@ -525,6 +532,125 @@
       box-shadow: 0 0 0 3px var(--brand-wash);
     }
 
+    /* Overview */
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .ledger th.num { text-align: right; }
+    .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .split .panel { min-width: 0; }
+    .split .panel-head { min-height: 57px; }
+    #view-overview .ledger th { white-space: nowrap; }
+    .notice-list { list-style: none; margin: 0; padding: 0; }
+    .notice-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .notice-list li:last-child { border-bottom: 0; }
+    .notice-list .status { white-space: normal; align-items: baseline; }
+    .notice-list .status::before { transform: translateY(-1px); }
+    .notice-detail { font-size: var(--text-xs); color: var(--ink-soft); margin: 2px 0 0 14px; }
+
+    .legend { display: flex; gap: 14px; font-size: var(--text-xs); color: var(--ink-soft); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 2px; }
+    .chart { position: relative; height: 200px; margin: 6px 0 24px 48px; }
+    .chart-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--rule); }
+    .chart-line span {
+      position: absolute;
+      right: 100%;
+      margin-right: 10px;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .chart-cols { position: absolute; inset: 0; display: flex; }
+    .chart-col {
+      position: relative;
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+      font-family: var(--body);
+    }
+    .chart-col:hover, .chart-col:focus-visible { background: var(--surface-lift); outline: none; }
+    .chart-col:focus-visible { box-shadow: inset 0 0 0 1px var(--brand); }
+    .chart-col i { display: block; width: 60%; max-width: 24px; min-height: 1px; flex-shrink: 0; }
+    .chart-col i:first-child { border-radius: 4px 4px 0 0; }
+    .chart-col em {
+      position: absolute;
+      top: 100%;
+      margin-top: 6px;
+      font-style: normal;
+      font-size: 11px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .chart-tip {
+      position: absolute;
+      z-index: 5;
+      top: 0;
+      pointer-events: none;
+      display: none;
+      min-width: 150px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--rule-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-size: var(--text-xs);
+      color: var(--ink-soft);
+    }
+    .chart-tip.show { display: block; }
+    .chart-tip div { display: flex; align-items: center; gap: 7px; }
+    .chart-tip strong { color: var(--ink); font-weight: 600; }
+    .chart-tip i { width: 10px; height: 2px; }
+
+    .tool-group { padding: 14px 18px; border-bottom: 1px solid var(--rule); }
+    .tool-group:last-child { border-bottom: 0; }
+    .tool-group-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tool-group-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+    .tool-group-head .status { font-size: var(--text-xs); align-items: baseline; }
+    .tool-group-head .status::before { transform: translateY(-1px); }
+    .tool-group-head .hint { margin-left: auto; font-size: var(--text-xs); color: var(--ink-soft); }
+    .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 0 20px; }
+    .tool-cell {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: var(--text-xs);
+      min-width: 0;
+    }
+    .tool-cell .mono { overflow: hidden; text-overflow: ellipsis; }
+    .tool-cell span:last-child { color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tool-cell.unused .mono { color: var(--ink-soft); }
+    .tool-cell .needs::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      margin-right: 6px;
+    }
+    .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font-size: var(--text-sm); }
+    .facts dt { color: var(--ink-soft); }
+    .facts dd { margin: 0; overflow-wrap: anywhere; }
+    .name-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
     .mono { font-family: var(--mono); font-size: var(--text-xs); }
     .muted { color: var(--ink-soft); }
     .faint { color: var(--ink-faint); }
@@ -639,6 +765,11 @@
       .metric:nth-child(2) { border-right: 0; }
       .metric:nth-child(1), .metric:nth-child(2) { border-bottom: 1px solid var(--rule); }
       .form-grid { grid-template-columns: 1fr; }
+      .split { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .content { padding: 18px 14px; }
+      .topbar { padding: 0 14px; }
+      .panel { overflow-x: auto; }
+      .ledger.wide { min-width: 660px; }
     }
   </style>
 </head>
@@ -730,72 +861,121 @@
         <section class="view active" id="view-overview">
           <div class="page-head">
             <div>
-              <div class="eyebrow">Unified MCP &amp; CLI Toolkit</div>
               <h1>toolshed</h1>
-              <p>One MCP server with toggleable modules and one CLI entry point across all utilities.</p>
+              <p id="ov-versions">-</p>
             </div>
             <div class="row">
-              <button class="btn btn-quiet" data-jump="modules">Configure Modules</button>
-              <button class="btn" data-jump="clients">Connect AI Clients</button>
+              <button class="btn btn-quiet btn-sm" data-usage-range="24h">24h</button>
+              <button class="btn btn-quiet btn-sm" data-usage-range="7d">7d</button>
+              <button class="btn btn-sm" data-usage-range="all">All time</button>
             </div>
           </div>
 
           <div class="metrics">
             <div class="metric">
-              <div class="metric-label">Unified MCP Server</div>
-              <div class="metric-value" id="stat-mcp">-</div>
-              <div class="metric-sub" id="stat-mcp-ver">dev-context-mcp</div>
+              <div class="metric-label">Tokens saved</div>
+              <div class="metric-value" id="ov-saved">-</div>
+              <div class="metric-sub" id="ov-saved-sub">-</div>
             </div>
             <div class="metric">
-              <div class="metric-label">Active Tools</div>
-              <div class="metric-value" id="stat-tools">-</div>
-              <div class="metric-sub" id="stat-tokens">Schema footprint</div>
+              <div class="metric-label">Tool calls</div>
+              <div class="metric-value" id="ov-calls">-</div>
+              <div class="metric-sub" id="ov-calls-sub">-</div>
             </div>
             <div class="metric">
-              <div class="metric-label">Connected Clients</div>
-              <div class="metric-value" id="stat-clients">-</div>
-              <div class="metric-sub">Auto-merged configs</div>
+              <div class="metric-label">Tools on</div>
+              <div class="metric-value" id="ov-tools">-</div>
+              <div class="metric-sub" id="ov-tools-sub">-</div>
             </div>
             <div class="metric">
-              <div class="metric-label">CLI Utilities</div>
-              <div class="metric-value" id="stat-clis">-</div>
-              <div class="metric-sub mono">toolshed &lt;tool&gt;</div>
+              <div class="metric-label">AI clients connected</div>
+              <div class="metric-value" id="ov-clients">-</div>
+              <div class="metric-sub" id="ov-clients-sub">-</div>
             </div>
           </div>
 
           <div class="panel">
             <div class="panel-head">
-              <h2>Quick Module Summary</h2>
-              <button class="btn btn-quiet btn-sm" data-jump="modules">Edit Modules</button>
+              <h2>Needs attention</h2>
+              <span class="hint" id="ov-notice-count"></span>
             </div>
-            <table class="ledger">
-              <thead>
-                <tr>
-                  <th>Module</th>
-                  <th>Tools</th>
-                  <th>Description</th>
-                  <th style="width: 110px;">State</th>
-                </tr>
-              </thead>
-              <tbody id="overview-modules-body"></tbody>
-            </table>
+            <ul class="notice-list" id="ov-notices"></ul>
           </div>
 
           <div class="panel">
             <div class="panel-head">
-              <h2>Detected AI Clients</h2>
-              <button class="btn btn-quiet btn-sm" data-jump="clients">Manage Clients</button>
+              <h2 id="ov-chart-title">Tokens by day</h2>
+              <div class="legend">
+                <span><i style="background:var(--series-saved);"></i>Saved</span>
+                <span><i style="background:var(--series-spent);"></i>Spent</span>
+              </div>
             </div>
-            <table class="ledger">
-              <thead>
-                <tr>
-                  <th>Client</th>
-                  <th>Config Path</th>
-                  <th style="width: 130px;">Status</th>
-                </tr>
-              </thead>
-              <tbody id="overview-clients-body"></tbody>
+            <div class="panel-body">
+              <div class="chart" id="ov-chart"></div>
+              <details>
+                <summary>Show as a table</summary>
+                <table class="ledger" style="margin-top:10px;">
+                  <thead><tr><th>Period</th><th class="num">Calls</th><th class="num">Spent</th><th class="num">Saved</th></tr></thead>
+                  <tbody id="ov-chart-table"></tbody>
+                </table>
+              </details>
+            </div>
+          </div>
+
+          <div class="split">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Biggest savers</h2>
+                <button class="btn btn-quiet btn-sm" data-jump="usage">All usage</button>
+              </div>
+              <table class="ledger">
+                <thead><tr><th>Tool</th><th class="num">Calls</th><th class="num">Saved</th></tr></thead>
+                <tbody id="ov-savers"></tbody>
+              </table>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Latest calls</h2>
+                <span class="hint">Updates every 15 seconds</span>
+              </div>
+              <table class="ledger">
+                <thead><tr><th>Tool</th><th class="num">Saved</th><th class="num">When</th></tr></thead>
+                <tbody id="ov-recent"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>All tools</h2>
+              <span class="hint" id="ov-tools-hint">-</span>
+            </div>
+            <div id="ov-tool-groups"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>AI clients</h2>
+              <button class="btn btn-quiet btn-sm" data-jump="clients">Manage clients</button>
+            </div>
+            <table class="ledger wide">
+              <thead><tr><th>Client</th><th>dev-context</th><th>Runs from</th><th style="width: 130px;">Status</th></tr></thead>
+              <tbody id="ov-client-rows"></tbody>
             </table>
+          </div>
+
+          <div class="split">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>CLI tools</h2>
+                <button class="btn btn-quiet btn-sm" data-jump="clis">Open CLI tools</button>
+              </div>
+              <div class="panel-body"><div class="name-list" id="ov-clis"></div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>This install</h2></div>
+              <div class="panel-body"><dl class="facts" id="ov-facts"></dl></div>
+            </div>
           </div>
         </section>
 
@@ -831,7 +1011,7 @@
           <div class="panel">
             <div class="panel-head">
               <h2>Optional Environment</h2>
-              <span class="hint">Written into client config when connecting</span>
+              <span class="hint">Written into the client config only when filled in</span>
             </div>
             <div class="panel-body">
               <div class="form-grid">
@@ -840,7 +1020,7 @@
                   <input id="input-db-url" type="text" placeholder="postgres://user:pass@localhost:5432/mydb" />
                 </div>
                 <div class="field">
-                  <label for="input-repo-root">REPO_ROOT (default for Claude Desktop)</label>
+                  <label for="input-repo-root">REPO_ROOT (leave empty to use the project you have open)</label>
                   <input id="input-repo-root" type="text" placeholder="/path/to/your/project" />
                 </div>
               </div>
@@ -854,7 +1034,7 @@
             <div>
               <div class="eyebrow">One-Click Installer</div>
               <h1>AI Clients</h1>
-              <p>Safely merges <span class="mono">dev-context</span> into each client's JSON config without touching your other servers.</p>
+              <p>Safely merges <span class="mono">dev-context</span> into each client's JSON config without touching your other servers. Update keeps the settings a client already has.</p>
             </div>
           </div>
 
@@ -1025,6 +1205,7 @@
     let usageState = null;
     let usageRange = "all";
     const selectedModules = new Set();
+    let modulesChanged = false;
     const VIEW_TITLES = {
       overview: "Overview",
       modules: "MCP Modules",
@@ -1107,6 +1288,13 @@
       };
     }
 
+    /** Updating a connected client keeps its own modules unless they were changed here. */
+    function getConnectPayload(client) {
+      const payload = getSelectionPayload();
+      if (client.connected && !modulesChanged) delete payload.modules;
+      return payload;
+    }
+
     async function updateSnippet() {
       if (!state) return;
       const res = await api("/api/preview-config", getSelectionPayload());
@@ -1122,10 +1310,239 @@
       }
       const approxTokens = schemaTokens.toLocaleString();
       const schemaLabel = state.schemaMeasured ? "measured schema tokens" : "est. schema tokens";
-      document.getElementById("stat-tools").textContent = String(toolCount);
-      document.getElementById("stat-tokens").textContent = `~${approxTokens} ${schemaLabel}`;
       document.getElementById("mod-summary-hint").textContent = `${selectedModules.size} of ${state.modules.length} modules enabled (${toolCount} tools, ~${approxTokens} ${schemaLabel})`;
       document.getElementById("nav-mod-count").textContent = `${selectedModules.size}/${state.modules.length}`;
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+    const listNames = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+    function compact(n) {
+      if (n < 10000) return n.toLocaleString();
+      return n < 999950 ? `${(n / 1000).toFixed(1)}K` : `${(n / 1e6).toFixed(1)}M`;
+    }
+
+    function timeAgo(ts) {
+      const secs = Math.max(0, (Date.now() - Date.parse(ts)) / 1000);
+      if (!Number.isFinite(secs)) return "-";
+      if (secs < 60) return "just now";
+      if (secs < 3600) return `${Math.floor(secs / 60)} min ago`;
+      if (secs < 86400) return `${Math.floor(secs / 3600)} h ago`;
+      return plural(Math.floor(secs / 86400), "day") + " ago";
+    }
+
+    /** Build an element. Text always goes in as text, never as HTML. */
+    function el(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === "style" || k.includes("-")) node.setAttribute(k, v);
+        else node[k] = v;
+      }
+      node.append(...children.filter((c) => c !== null && c !== undefined));
+      return node;
+    }
+    const row = (...cells) => el("tr", {}, ...cells);
+
+    /** What a tool still needs before it works, or null. */
+    function toolNeeds(tool) {
+      if (tool === "web_search" && !hasSearchProvider()) return "needs a key";
+      if ((tool === "browse_page" || tool === "screenshot") && !state.playwrightInstalled) return "needs Playwright";
+      return null;
+    }
+    const hasSearchProvider = () => state.searchProviderEnv || state.clients.some((c) => c.connected && c.hasSearchProvider);
+
+    function getNotices() {
+      const out = [];
+      const add = (level, title, detail, jump) => out.push({ level, title, detail, jump });
+      const { install, clients, inContainer, mcpVersion, activeModules } = state;
+      if (!install.mcp.ready) add("err", "dev-context is not built", "Use Rebuild MCP at the top of this page.");
+      if (!inContainer) {
+        for (const c of clients.filter((c) => c.parseError)) add("err", `The ${c.name} config cannot be read`, c.parseError, "clients");
+        const connected = clients.filter((c) => c.connected);
+        const missing = connected.filter((c) => c.serverMissing);
+        if (missing.length) add("err", `${listNames(missing.map((c) => c.name))} cannot start dev-context`, "The config points to a file that no longer exists. Update the client to use this install.", "clients");
+        const byVersion = new Map();
+        for (const c of connected) {
+          if (c.serverMissing || !c.serverVersion || c.serverVersion === mcpVersion) continue;
+          byVersion.set(c.serverVersion, [...(byVersion.get(c.serverVersion) || []), c.name]);
+        }
+        for (const [version, names] of byVersion) {
+          add("warn", `${listNames(names)} ${names.length === 1 ? "runs" : "run"} dev-context ${version}, not ${mcpVersion}`, "Started from a different folder. Update the client to use this install.", "clients");
+        }
+        if (!connected.length) add("warn", "No AI client is connected", "Connect one to start using the tools.", "clients");
+        const idle = clients.filter((c) => c.scope === "user" && c.detected && !c.connected && !c.parseError);
+        if (idle.length) add("", `${listNames(idle.map((c) => c.name))} found but not connected`, "Connect to use dev-context there.", "clients");
+      }
+      if (activeModules.includes("web")) {
+        if (!hasSearchProvider()) add("warn", "web_search has no search provider", "Without a key it uses DuckDuckGo, which often blocks it. Set TAVILY_API_KEY or SEARXNG_URL in the client config.");
+        if (!state.playwrightInstalled) add("warn", "browse_page and screenshot are off", "They need Playwright, which is not in this install.");
+      }
+      return out;
+    }
+
+    function renderNotices() {
+      const notices = getNotices();
+      $("ov-notice-count").textContent = notices.length ? plural(notices.length, "item") : "";
+      $("ov-notices").replaceChildren(...(notices.length
+        ? notices.map((n) => {
+            const btn = n.jump ? el("button", { className: "btn btn-quiet btn-sm", textContent: n.level ? "Fix" : "Connect", onclick: () => switchView(n.jump) }) : null;
+            if (btn) btn.setAttribute("aria-label", `${btn.textContent}: ${n.title}`);
+            return el("li", {}, el("div", {},
+              el("span", { className: `status ${n.level}`, textContent: n.title }),
+              el("div", { className: "notice-detail", textContent: n.detail })), btn);
+          })
+        : [el("li", {}, el("span", { className: "status ok", textContent: "Everything is set up and working." }))]));
+    }
+
+    function renderOverview() {
+      const { install, modules, clients, mcpVersion, toolshedVersion, inContainer, activeModules } = state;
+      $("ov-versions").textContent = `Version ${toolshedVersion || "unknown"} with dev-context ${mcpVersion}`;
+
+      const active = modules.filter((m) => activeModules.includes(m.id));
+      const total = modules.reduce((n, m) => n + m.toolCount, 0);
+      $("ov-tools").textContent = inContainer ? String(total) : `${active.reduce((n, m) => n + m.toolCount, 0)} of ${total}`;
+      $("ov-tools-sub").textContent = inContainer
+        ? "Client settings are on the host"
+        : `${state.schemaMeasured ? "" : "About "}${active.reduce((n, m) => n + m.schemaTokens, 0).toLocaleString()} tokens to load`;
+
+      const connected = inContainer ? [] : clients.filter((c) => c.connected);
+      const current = connected.filter((c) => c.serverVersion === mcpVersion && !c.serverMissing).length;
+      $("ov-clients").textContent = inContainer ? "Host only" : String(connected.length);
+      $("ov-clients-sub").textContent = inContainer ? "Run toolshed ui on your host" : connected.length ? `${current} on dev-context ${mcpVersion}` : "None yet";
+
+      renderNotices();
+
+      const shown = inContainer ? [] : clients.filter((c) => c.connected || c.parseError || (c.detected && c.scope === "user"));
+      $("ov-client-rows").replaceChildren(...(shown.length ? shown.map((c) => {
+        const old = c.connected && c.serverVersion && c.serverVersion !== mcpVersion;
+        const [cls, label] = c.parseError ? ["err", "Config error"] : c.serverMissing ? ["err", "File missing"] : !c.connected ? ["", "Not connected"] : old ? ["warn", "Other version"] : ["ok", "Connected"];
+        return row(
+          el("td", {}, el("strong", { textContent: c.name })),
+          el("td", { className: "mono", textContent: c.connected ? c.serverVersion || "unknown" : "-" }),
+          el("td", { className: "mono muted", style: "overflow-wrap:anywhere;", textContent: !c.connected ? "-" : c.usesThisInstall ? "This install" : c.serverPath ? c.serverPath.replace(/\/(?:dist|src)\/server\.\w+$/, "") : "Not a local file" }),
+          el("td", {}, el("span", { className: `status ${cls}`, textContent: label })));
+      }) : [row(el("td", { colSpan: 4, className: "muted", textContent: inContainer ? "Client configs live on your host machine. Run toolshed ui there to see them." : "No AI clients found on this machine." }))]));
+
+      $("ov-clis").replaceChildren(...install.cliTools.map((t) =>
+        el("span", { className: `status ${t.ready ? "ok" : "warn"}`, title: t.description, textContent: t.ready ? t.name : `${t.name} (not installed)` })));
+
+      const facts = [
+        ["Toolshed", toolshedVersion || "unknown"],
+        ["dev-context", mcpVersion],
+        ["Node", state.nodeVersion],
+        ["Playwright", state.playwrightInstalled ? "Installed" : "Not installed"],
+        ["Web search", hasSearchProvider() ? "Provider set" : "DuckDuckGo only"],
+        ["Folder", install.mcp.dir.replace(/\\/g, "/")],
+        ["Usage log", usageState ? usageState.usageFile : "-"],
+      ];
+      $("ov-facts").replaceChildren(...facts.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+      renderToolMap();
+    }
+
+    function renderToolMap() {
+      if (!state || !usageState) return;
+      const used = new Map(usageState.byTool.map((t) => [t.tool, t]));
+      const all = state.modules.flatMap((m) => m.tools);
+      const period = usageRange === "24h" ? "in the last 24 hours" : usageRange === "7d" ? "in the last 7 days" : "so far";
+      $("ov-tools-hint").textContent = `${all.filter((t) => used.has(t)).length} of ${all.length} used ${period}`;
+      $("ov-tool-groups").replaceChildren(...state.modules.map((m) => {
+        const on = state.inContainer || state.activeModules.includes(m.id);
+        const rows = m.tools.map((t) => used.get(t)).filter(Boolean);
+        const calls = rows.reduce((n, r) => n + r.calls, 0);
+        const saved = rows.reduce((n, r) => n + r.tokensSaved, 0);
+        return el("div", { className: "tool-group" },
+          el("div", { className: "tool-group-head" },
+            el("h3", { textContent: m.name }),
+            el("span", { className: `status ${on ? "ok" : ""}`, textContent: on ? "On" : m.requiresEnv ? `Off, needs ${m.requiresEnv}` : "Off" }),
+            el("span", { className: "hint", textContent: `${plural(m.tools.length, "tool")}, ${plural(calls, "call")}, ${compact(saved)} saved` })),
+          el("div", { className: "tool-grid" }, ...m.tools.map((t) => {
+            const u = used.get(t);
+            const needs = on ? toolNeeds(t) : null;
+            return el("div", {
+              className: `tool-cell${u ? "" : " unused"}`,
+              title: u ? `${t}: ${u.tokensSaved.toLocaleString()} tokens saved, last used ${timeAgo(u.lastTs)}` : `${t}: not used ${period}`,
+            }, el("span", { className: "mono", textContent: t }),
+            el("span", { className: needs ? "needs" : "", textContent: needs || (u ? plural(u.calls, "call") : "not used") }));
+          })));
+      }));
+    }
+
+    function renderChart() {
+      const { bucket, points } = usageState.series;
+      const hourly = bucket === "hour";
+      const label = (p) => hourly
+        ? new Date(p.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : new Date(p.start).toLocaleDateString([], { day: "numeric", month: "short" });
+      $("ov-chart-title").textContent = hourly ? "Tokens by hour" : points.length === 30 && usageRange === "all" ? "Tokens by day, last 30 days" : "Tokens by day";
+
+      const max = Math.max(1, ...points.map((p) => p.tokensSpent + p.tokensSaved));
+      const unit = 10 ** Math.floor(Math.log10(max / 4));
+      const step = Math.max(1, [1, 2, 2.5, 5, 10].map((k) => k * unit).find((k) => k * 4 >= max));
+      const top = step * Math.ceil(max / step);
+      const pct = (n) => `${(n / top) * 100}%`;
+
+      const tip = el("div", { className: "chart-tip" });
+      const cols = points.map((p, i) => {
+        const bars = [];
+        if (p.tokensSaved) bars.push(el("i", { style: `height:calc(${pct(p.tokensSaved)} - 2px);background:var(--series-saved);` }));
+        if (p.tokensSpent) bars.push(el("i", { style: `height:${pct(p.tokensSpent)};background:var(--series-spent);` }));
+        const every = Math.ceil(points.length / 8);
+        const showLabel = (points.length - 1 - i) % every === 0;
+        const col = el("button", { type: "button", className: "chart-col" }, ...bars, showLabel ? el("em", { textContent: label(p) }) : null);
+        col.setAttribute("aria-label", `${label(p)}: ${p.tokensSaved.toLocaleString()} saved, ${p.tokensSpent.toLocaleString()} spent, ${plural(p.calls, "call")}`);
+        const show = () => {
+          const line = (color, value, name) => el("div", {}, color ? el("i", { style: `background:${color};` }) : null, el("strong", { textContent: value }), name);
+          tip.replaceChildren(el("div", { textContent: label(p) }),
+            line("var(--series-saved)", p.tokensSaved.toLocaleString(), "saved"),
+            line("var(--series-spent)", p.tokensSpent.toLocaleString(), "spent"),
+            line("", p.calls.toLocaleString(), p.calls === 1 ? "call" : "calls"));
+          const right = i < points.length / 2;
+          tip.style.left = right ? `${((i + 1) / points.length) * 100}%` : "auto";
+          tip.style.right = right ? "auto" : `${(1 - i / points.length) * 100}%`;
+          tip.classList.add("show");
+        };
+        col.onpointerenter = col.onfocus = show;
+        col.onpointerleave = col.onblur = () => tip.classList.remove("show");
+        return col;
+      });
+      const lines = [];
+      for (let v = 0; v <= top; v += step) lines.push(el("div", { className: "chart-line", style: `bottom:${pct(v)};` }, el("span", { textContent: compactTick(v, top) })));
+      $("ov-chart").replaceChildren(...lines, el("div", { className: "chart-cols" }, ...cols), tip);
+      $("ov-chart-table").replaceChildren(...points.map((p) => row(
+        el("td", { textContent: label(p) }),
+        ...[p.calls, p.tokensSpent, p.tokensSaved].map((n) => el("td", { className: "num", textContent: n.toLocaleString() })))));
+    }
+    const compactTick = (v, top) => top < 10000 ? v.toLocaleString() : v === 0 ? "0" : top < 1e6 ? `${+(v / 1000).toFixed(1)}K` : `${+(v / 1e6).toFixed(2)}M`;
+
+    /** Diagnostics tools flag their result when they find code errors; that is not a failure. */
+    const callFlag = (r) => !r.isError ? null : r.module === "diagnostics" ? ["warn", "found errors"] : ["err", "failed"];
+
+    function renderOverviewUsage() {
+      const u = usageState;
+      const when = usageRange === "24h" ? "last 24 hours" : usageRange === "7d" ? "last 7 days" : "all time";
+      $("ov-saved").textContent = compact(u.tokensSaved);
+      $("ov-saved-sub").textContent = u.baselineTokens ? `${u.savingsPct}% less than without it, ${when}` : "Nothing recorded yet";
+      $("ov-calls").textContent = u.totalCalls.toLocaleString();
+      $("ov-calls-sub").textContent = u.recent.length ? `Last one ${timeAgo(u.recent[0].ts)}` : "No calls in this period";
+
+      const savers = u.byTool.filter((t) => t.tokensSaved > 0).slice(0, 6);
+      $("ov-savers").replaceChildren(...(savers.length ? savers.map((t) => row(
+        el("td", { className: "mono", textContent: t.tool }),
+        el("td", { className: "num", textContent: t.calls.toLocaleString() }),
+        el("td", { className: "num", textContent: t.tokensSaved.toLocaleString() })))
+        : [row(el("td", { colSpan: 3, className: "muted", textContent: "No savings recorded in this period." }))]));
+
+      $("ov-recent").replaceChildren(...(u.recent.length ? u.recent.slice(0, 6).map((r) => {
+        const flag = callFlag(r);
+        return row(
+          el("td", { className: "mono" }, r.tool, flag ? el("span", { className: `status ${flag[0]}`, style: "margin-left:10px;font-size:12px;", textContent: flag[1] }) : null),
+          el("td", { className: "num", textContent: r.tokensSaved.toLocaleString() }),
+          el("td", { className: "num muted", style: "white-space:nowrap;", textContent: timeAgo(r.ts) }));
+      }) : [row(el("td", { colSpan: 3, className: "muted", textContent: "No calls in this period." }))]));
+
+      renderChart();
+      if (state) renderOverview();
     }
 
     function render() {
@@ -1133,16 +1550,12 @@
 
       const verLabel = mcpVersion ? `v${mcpVersion}` : "v4.2";
       document.getElementById("brand-ver").textContent = verLabel;
-      document.getElementById("stat-mcp-ver").textContent = `dev-context-mcp ${verLabel}`;
 
       const statusEl = document.getElementById("mcp-status");
       statusEl.textContent = install.mcp.ready ? "MCP Ready" : "Needs Build";
       statusEl.className = "status " + (install.mcp.ready ? "ok" : "warn");
 
-      document.getElementById("stat-mcp").textContent = install.mcp.ready ? "Ready" : "Not Built";
       const connectedCount = inContainer ? 0 : clients.filter((c) => c.connected).length;
-      document.getElementById("stat-clients").textContent = inContainer ? "Host only" : `${connectedCount} / ${clients.length}`;
-      document.getElementById("stat-clis").textContent = String(install.cliTools.length);
       document.getElementById("nav-client-count").textContent = inContainer ? "Host" : `${connectedCount}/${clients.length}`;
       document.getElementById("nav-cli-count").textContent = String(install.cliTools.length);
       document.getElementById("entry-path-hint").textContent = inContainer ? (mcpHttpUrl || "http://127.0.0.1:4318/mcp") : mcpEntry;
@@ -1151,35 +1564,7 @@
         ? "Container mode: connect your host AI client to the dev-context-mcp HTTP endpoint, or run 'toolshed ui' on your host for local stdio."
         : "Live configuration generated from your current module selection.";
 
-      // Overview: Modules table
-      const ovMods = document.getElementById("overview-modules-body");
-      ovMods.innerHTML = "";
-      for (const m of modules) {
-        const on = selectedModules.has(m.id);
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><strong>${m.name}</strong> <span class="mono faint">${m.id}</span></td>
-          <td class="mono">${m.toolCount}</td>
-          <td class="muted">${m.description}</td>
-          <td><span class="status ${on ? "ok" : ""}">${on ? "Enabled" : "Disabled"}</span></td>
-        `;
-        ovMods.appendChild(tr);
-      }
-
-      // Overview: Clients table
-      const ovClients = document.getElementById("overview-clients-body");
-      ovClients.innerHTML = "";
-      for (const c of clients) {
-        const tr = document.createElement("tr");
-        const stClass = inContainer ? "warn" : c.connected ? "ok" : c.detected ? "warn" : "";
-        const stLabel = inContainer ? "Host only" : c.connected ? "Connected" : c.detected ? "Detected" : "Not found";
-        tr.innerHTML = `
-          <td><strong>${c.name}</strong></td>
-          <td class="mono muted">${c.configPath}</td>
-          <td><span class="status ${stClass}">${stLabel}</span></td>
-        `;
-        ovClients.appendChild(tr);
-      }
+      renderOverview();
 
       // Modules table
       const modBody = document.getElementById("modules-table-body");
@@ -1208,6 +1593,7 @@
           <td class="mono">${m.toolCount}</td>
         `;
         tr.querySelector("input").onchange = (e) => {
+          modulesChanged = true;
           if (e.target.checked) selectedModules.add(m.id);
           else selectedModules.delete(m.id);
           render();
@@ -1249,7 +1635,7 @@
           btn.disabled = true;
           btn.textContent = "Saving...";
           try {
-            const res = await api("/api/connect", { clientId: c.id, ...getSelectionPayload() });
+            const res = await api("/api/connect", { clientId: c.id, ...getConnectPayload(c) });
             state.clients = res.clients;
             state.install = res.install;
             render();
@@ -1343,8 +1729,8 @@
       document.getElementById("usage-baseline").textContent = `vs ${u.baselineTokens.toLocaleString()} baseline tokens`;
       document.getElementById("usage-range-label").textContent =
         usageRange === "24h" ? "Last 24 hours" : usageRange === "7d" ? "Last 7 days" : "All time";
-      document.getElementById("nav-usage-count").textContent =
-        u.tokensSaved >= 1000 ? `${(u.tokensSaved / 1000).toFixed(1)}k` : String(u.totalCalls);
+      document.getElementById("nav-usage-count").textContent = compact(u.tokensSaved);
+      renderOverviewUsage();
 
       document.querySelectorAll("[data-usage-range]").forEach((btn) => {
         const active = btn.dataset.usageRange === usageRange;
@@ -1379,7 +1765,7 @@
           const dt = r.ts ? new Date(r.ts).toLocaleTimeString() : "-";
           tr.innerHTML = `
             <td class="mono muted">${dt}</td>
-            <td class="mono">${r.tool}${r.isError ? ' <span class="status err">err</span>' : ""}</td>
+            <td class="mono">${r.tool}${callFlag(r) ? ` <span class="status ${callFlag(r)[0]}">${callFlag(r)[1]}</span>` : ""}</td>
             <td class="mono muted">${r.module}</td>
             <td class="mono">${r.tokensSpent.toLocaleString()}</td>
             <td class="mono" style="color:${r.tokensSaved > 0 ? "var(--emerald)" : "var(--ink-soft)"};">${r.tokensSaved.toLocaleString()}</td>
@@ -1401,9 +1787,6 @@
         for (const m of state.modules) {
           if (m.defaultEnabled) selectedModules.add(m.id);
         }
-      }
-      if (!document.getElementById("input-repo-root").value) {
-        document.getElementById("input-repo-root").value = state.cwd;
       }
       render();
       await updateSnippet();
@@ -1451,6 +1834,10 @@
     };
 
     load();
+    // Keep the numbers live while the page is being looked at.
+    setInterval(() => {
+      if (document.visibilityState === "visible" && state) loadUsage().catch(() => {});
+    }, 15000);
     const initialHash = location.hash.replace(/^#/, "");
     if (VIEW_TITLES[initialHash]) switchView(initialHash);
   </script>
