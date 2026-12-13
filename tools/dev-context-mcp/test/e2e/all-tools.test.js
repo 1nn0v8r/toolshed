@@ -300,7 +300,7 @@ function suite(label, useRg) {
         "src/use.ts:2: export const half = clamp(0.5, 0, 1);",
       ]);
       assert.match(await ok("grep", { pattern: "CLAMP\\(", ignoreCase: false }), /^No matches/);
-      assert.equal((await ok("grep", { pattern: "^line \\d+$", glob: "*.txt", maxResults: 7 })).split("\n").slice(2).length, 7);
+      assert.equal((await ok("grep", { pattern: "^line \\d+$", glob: "*.txt", maxResults: 7 })).split("\n").filter((l) => /^big\.txt:\d+: /.test(l)).length, 7);
       assert.ok(!(await ok("grep", { pattern: "SHOULD_NOT_APPEAR" })).includes("node_modules"));
       await fails("grep", { pattern: "(" }, /Invalid regex/);
       await fails("grep", { pattern: "" }, /pattern is required/);
@@ -350,6 +350,69 @@ function suite(label, useRg) {
       assert.deepEqual(filesIn(s), ["prisma/schema.prisma"]);
       assert.ok(s.includes("total Int"));
       assert.match(await ok("find_schema", { query: "Nonexistent" }), /^No schema/);
+    });
+
+    test("searches never hide results silently", async () => {
+      const many = path.join(tmp, "many");
+      const put = (rel, text) => { const f = path.join(many, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+      const pad = (i) => String(i).padStart(2, "0");
+      const names = (dir, ext, n = 30) => Array.from({ length: n }, (_, i) => `${dir}/m${pad(i)}.${ext}`);
+      for (const f of names("src", "ts")) put(f, "widgetFn(1);\nexport const shared = 1;\n// TODO: later\n");
+      for (const f of names("docs", "md")) put(f, "kettle manual\n");
+      for (const f of names(".claude/audits", "md")) put(f, "kettle finding\n");
+      for (const f of names("types", "ts")) put(f, "export interface KettleRow { id: string }\n");
+      for (const f of names("routes", "js")) put(f, "app.get('/kettle', h);\n");
+      put("one/twice.ts", `onlyTwice(1);\n${"//\n".repeat(40)}onlyTwice(2);\n`);
+      put("huge/data.json", `{"a":"${"x".repeat(300_000)}",\n"hugeKey":1}\n`);
+      const R = { repoRoot: many };
+      const mentions = (t, files) => files.filter((f) => !slash(t).includes(f));
+
+      for (const [tool, args, files] of [
+        ["search_code", { query: "widgetFn" }, names("src", "ts")],
+        ["find_references", { symbol: "widgetFn" }, names("src", "ts")],
+        ["find_exports", { name: "shared" }, names("src", "ts")],
+        ["search_docs", { query: "kettle manual" }, names("docs", "md")],
+        ["search_audits", { query: "kettle finding" }, names(".claude/audits", "md")],
+        ["find_schema", { query: "KettleRow" }, names("types", "ts")],
+        ["find_api_endpoint", { query: "/kettle" }, names("routes", "js")],
+        ["find_todos", {}, names("src", "ts")],
+      ]) {
+        const t = await ok(tool, { ...args, ...R });
+        assert.deepEqual(mentions(t, files), [], `${tool} left files out`);
+        assert.match(t, /Not all matches are shown/, tool);
+      }
+
+      const g = await ok("grep", { pattern: "widgetFn", maxResults: 10, ...R });
+      assert.match(g, /Showing 10 of 30 matches/);
+      assert.doesNotMatch(await ok("grep", { pattern: "widgetFn", maxResults: 30, ...R }), /Showing/);
+      assert.match(await ok("grep", { pattern: "hugeKey", ...R }), /huge.data\.json:2:/);
+      assert.match(await ok("search_code", { query: "onlyTwice", ...R }), /1 more match\(es\) in the files above/);
+      assert.match(await ok("search_code", { query: "hugeKey", ...R }), /huge.data\.json \(too large to show\)/);
+      assert.doesNotMatch(await ok("find_references", { symbol: "onlyTwice", ...R }), /Not all matches/);
+      assert.match(await ok("get_project_tree", { depth: 1, ...R }), /\d+ file\(s\) below depth 1 not listed/);
+    });
+
+    test("find_api_endpoint and find_schema search every language and folder", async () => {
+      const multi = path.join(tmp, "multi");
+      const put = (rel, text) => { const f = path.join(multi, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+      put("a/client.ts", "fetch('/api/items');\n");
+      put("server/items.js", "app.get('/api/items', h);\n");
+      put("server/items.py", "@app.get('/api/items')\ndef items(): ...\n");
+      put("server/items.go", 'r.GET("/api/items", h)\n');
+      put("src/user.ts", "import x from 'y';\nexport interface UserRow { id: string }\n");
+      put("src/uses.ts", "const a: UserRow = load();\nfunction f(u: UserRow) {}\n");
+      put("lib/order.py", "class OrderModel(Base):\n    pass\n");
+      put("lib/cart.mjs", "export const cartShape = z.object({ id: z.string() });\n");
+      put("lib/item.go", "type ItemRecord struct {\n}\n");
+      put("db/init.sql", "CREATE TABLE invoices (id INT);\n");
+      put("lib/pub.mjs", "export const onlyMjs = 1;\n");
+      const R = { repoRoot: multi };
+      const api = filesIn(await ok("find_api_endpoint", { query: "/api/items", ...R }));
+      assert.deepEqual(api, ["server/items.go", "server/items.js", "server/items.py", "a/client.ts"]);
+      for (const [query, file] of [["UserRow", "src/user.ts"], ["OrderModel", "lib/order.py"], ["cartShape", "lib/cart.mjs"], ["ItemRecord", "lib/item.go"], ["invoices", "db/init.sql"]]) {
+        assert.deepEqual(filesIn(await ok("find_schema", { query, ...R })), [file], query);
+      }
+      assert.deepEqual(filesIn(await ok("find_exports", { name: "onlyMjs", ...R })), ["lib/pub.mjs"]);
     });
 
     test("find_todos: one hit per marker, ignores lookalike words", async () => {

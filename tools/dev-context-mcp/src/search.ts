@@ -50,6 +50,8 @@ export function hasRipgrep(): boolean {
   return ripgrepPath() !== null;
 }
 
+const MAX_RG_OUTPUT = 8_000_000;
+
 // Run rg from `root`, resolving stdout. Returns null on spawn error or rg's
 // "error" exit (2); empty string when there were simply no matches (exit 1).
 function runRg(root: string, args: string[]): Promise<string | null> {
@@ -62,7 +64,7 @@ function runRg(root: string, args: string[]): Promise<string | null> {
     const child = spawn(bin, args, { cwd: root });
     child.stdout.on("data", (d: Buffer) => {
       out += d.toString();
-      if (out.length > 8_000_000) {
+      if (out.length > MAX_RG_OUTPUT) {
         killed = true;
         child.kill();
       }
@@ -120,11 +122,19 @@ export interface RgMatch {
   text: string;
 }
 
+export interface RgGrepResult {
+  matches: RgMatch[];
+  /** Every match found, including those beyond maxResults. */
+  total: number;
+  /** True when rg was stopped early, so `total` is a minimum. */
+  stopped: boolean;
+}
+
 // `file:line:text` matches for the regex grep tool, capped at maxResults.
 export async function rgGrep(
   root: string,
   q: { pattern: string; ignoreCase: boolean; includeGlobs: string[]; maxResults: number }
-): Promise<RgMatch[] | null> {
+): Promise<RgGrepResult | null> {
   const args = ["--line-number", "--no-heading", "--no-ignore", "--no-messages", "--color", "never"];
   if (q.ignoreCase) args.push("--ignore-case");
   args.push(...globArgs(q.includeGlobs));
@@ -133,20 +143,22 @@ export async function rgGrep(
   const out = await runRg(root, args);
   if (out === null) return null;
 
-  const results: RgMatch[] = [];
+  const matches: RgMatch[] = [];
+  let total = 0;
   let rawChars = 0;
   for (const line of out.split(/\r?\n/)) {
     if (!line) continue;
     // Cap each line like the tool output does, so only dropped matches count as trimmed.
     rawChars += Math.min(line.length, 200) + 1;
-    if (results.length >= q.maxResults) continue;
     // relative paths under cwd have no drive-letter colon, so the first two
     // colons delimit path:line:text reliably.
     const m = line.match(/^(.+?):(\d+):(.*)$/);
-    if (m) results.push({ rel: m[1]!.replace(/^\.[\\/]/, ""), line: Number(m[2]), text: m[3]! });
+    if (!m) continue;
+    total++;
+    if (matches.length < q.maxResults) matches.push({ rel: m[1]!.replace(/^\.[\\/]/, ""), line: Number(m[2]), text: m[3]! });
   }
   noteCommandOutput(rawChars);
-  return results;
+  return { matches, total, stopped: out.length > MAX_RG_OUTPUT };
 }
 
 // ─── glob cache ──────────────────────────────────────────────────────────────

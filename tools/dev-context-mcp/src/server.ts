@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { EXCLUDES, untrusted, fileExists, safePathIn, clamp, clip, clipLine, execErrorText, envKeys, symbolPattern, exportPattern } from "./util.js";
+import { EXCLUDES, untrusted, fileExists, safePathIn, clamp, clip, clipLine, execErrorText, envKeys, symbolPattern, exportPattern, isRouteFile, isSchemaFile, schemaDeclarationIndex } from "./util.js";
 import {
   TOOL_CAPS,
   capabilityError,
@@ -39,7 +39,9 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 // Source-file extensions searched by code tools (brace-expansion body for globs).
 // find_exports keeps its JS/TS-only globs since it matches `export` syntax.
-const CODE_EXTS = "ts,tsx,js,jsx,mjs,cjs,py,go,rs,java,kt,cs,rb,php,swift,vue,svelte,sh";
+const CODE_EXTS = "ts,tsx,mts,cts,js,jsx,mjs,cjs,py,go,rs,java,kt,kts,scala,cs,rb,php,swift,dart,lua,ex,exs,c,h,cc,cpp,hpp,vue,svelte,sh,ps1";
+const CONFIG_EXTS = "json,yml,yaml,toml,sql,prisma,graphql,gql,proto,css,scss,html";
+const MAX_LISTED_FILES = 50;
 
 // Shell used by the run_command tool. Override with MCP_SHELL.
 //   macOS/Linux: /bin/sh
@@ -175,6 +177,10 @@ export function createServer(session: Session): Server {
     raw?: boolean;
     /** Search dot-directories too (needed for .claude/...). */
     hidden?: boolean;
+    /** Lower ranks are listed first. */
+    rank?: (relativePath: string) => number;
+    /** Replaces the plain-text match, per file. Gets the lower-case query. */
+    matchLine?: (relativePath: string, line: string, query: string) => number;
   }): Promise<string> => {
     const rawQuery = options.query.trim();
     if (!rawQuery) return "Please provide a search query.";
@@ -201,56 +207,84 @@ export function createServer(session: Session): Server {
 
     // ripgrep narrows to files that actually contain a match (native, fast);
     // fall back to globbing every candidate file when rg isn't available.
-    let files = await rgFilesWithMatches(root, {
+    const fromRg = await rgFilesWithMatches(root, {
       pattern: rawQuery,
       fixed,
       ignoreCase: true,
       includeGlobs: options.patterns,
       hidden: options.hidden ?? false,
     });
-    if (files === null) {
-      files = await cachedGlob(root, [...options.patterns, ...EXCLUDES], {
-        absolute: true,
-        onlyFiles: true,
-      });
+    const files = [...(fromRg ?? await cachedGlob(root, [...options.patterns, ...EXCLUDES], {
+      absolute: true,
+      onlyFiles: true,
+    }))].sort();
+    const rank = options.rank;
+    if (rank) {
+      const ranks = new Map(files.map((f) => [f, rank(path.relative(root, f))]));
+      files.sort((a, b) => ranks.get(a)! - ranks.get(b)!);
     }
-    files.sort();
+    // rg already proved these files match, unless matchLine is stricter than rg's pattern.
+    const proven = fromRg !== null && !options.matchLine;
 
     const results: string[] = [];
+    const notShown: string[] = [];
+    let hiddenInShown = 0;
     let rawChars = 0;
 
     for (const file of files) {
       const relativePath = path.relative(root, file);
       if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) continue;
 
-      const raw = await readFile(file, "utf8");
-      if (raw.length > 250_000) continue;
+      const full = results.length >= options.maxResults;
+      if (full && proven) {
+        notShown.push(relativePath);
+        continue;
+      }
 
+      const raw = await readFile(file, "utf8");
       const lines = raw.split(/\r?\n/);
+      const find = options.matchLine
+        ? (line: string) => options.matchLine!(relativePath, line, rawQuery.toLowerCase())
+        : matchIndex;
+      if (full || raw.length > 250_000) {
+        if (lines.some((l) => find(l) >= 0)) notShown.push(full ? relativePath : `${relativePath} (too large to show)`);
+        continue;
+      }
 
       let shown = false;
+      let shownTo = 0;
       let countedTo = 0;
       for (let i = 0; i < lines.length; i++) {
-        const at = matchIndex(lines[i] ?? "");
+        const at = find(lines[i] ?? "");
         if (at < 0) continue;
         const start = Math.max(0, i - options.contextLines);
         const end = Math.min(lines.length, i + options.contextLines + 1);
-        if (options.matchAll || !shown) {
+        if ((options.matchAll || !shown) && results.length < options.maxResults) {
           const snippet = lines.slice(start, end).map((l, j) => clipLine(l, start + j === i ? at : 0)).join("\n");
           results.push(`File: ${relativePath}\nLines: ${start + 1}-${end}\n\n${snippet}`);
           shown = true;
+          shownTo = end;
+        } else if (i >= shownTo) {
+          hiddenInShown++;
         }
         // Size of every match in the files we read, counting shared context once.
         for (let j = Math.max(start, countedTo); j < end; j++) rawChars += clipLine(lines[j] ?? "").length + 1;
         countedTo = end;
       }
-
-      if (results.length >= options.maxResults) break;
     }
 
     noteCommandOutput(rawChars);
-    if (results.length === 0) return options.emptyMessage;
-    const joined = results.slice(0, options.maxResults).join("\n\n---\n\n");
+    if (results.length === 0 && notShown.length === 0) return options.emptyMessage;
+
+    // Never let a partial list pass for a complete one.
+    const notes: string[] = [];
+    if (hiddenInShown) notes.push(`${hiddenInShown} more match(es) in the files above.`);
+    if (notShown.length) {
+      const extra = notShown.length - MAX_LISTED_FILES;
+      notes.push(`${notShown.length} more matching file(s):\n${notShown.slice(0, MAX_LISTED_FILES).join("\n")}${extra > 0 ? `\nand ${extra} more file(s)` : ""}`);
+    }
+    if (notes.length) results.push(`[Not all matches are shown. Use grep with a glob to see the rest.]\n${notes.join("\n")}`);
+    const joined = results.join("\n\n---\n\n");
     return options.raw ? joined : untrusted(joined);
   };
 
@@ -380,7 +414,12 @@ export function createServer(session: Session): Server {
         ? `\n\n(${inDepth.length - 300} more files; lower depth or use list_directory/find_files)`
         : "";
 
-      return { content: [{ type: "text", text: `Repo root: ${root}\n\n${trimmed}${more}` }] };
+      const deeper = files.length - inDepth.length;
+      const deeperNote = deeper
+        ? `\n\n(${deeper} file(s) below depth ${depth} not listed; ${depth < 5 ? "raise depth (up to 5) or " : ""}use find_files)`
+        : "";
+
+      return { content: [{ type: "text", text: `Repo root: ${root}\n\n${trimmed}${more}${deeperNote}` }] };
     }
 
     // ── run_command ───────────────────────────────────────────────────────────
@@ -468,7 +507,11 @@ export function createServer(session: Session): Server {
       const globArg = String(args.glob ?? "").trim();
       const patterns = globArg
         ? [globArg]
-        : [`**/*.{${CODE_EXTS},json,yml,yaml,toml,sql,prisma,css,scss,html,md,mdx}`];
+        : [`**/*.{${CODE_EXTS},${CONFIG_EXTS},md,mdx}`];
+      const limitNote = (shown: number, total: number, atLeast: boolean) =>
+        total > shown || atLeast
+          ? `\n\n[Showing ${shown} of ${atLeast ? "at least " : ""}${total} matches. ${maxResults < 100 ? "Raise maxResults (up to 100) or narrow" : "Narrow"} the search with glob.]`
+          : "";
 
       let re: RegExp;
       try {
@@ -480,8 +523,8 @@ export function createServer(session: Session): Server {
       // ripgrep fast path, native scan, no per-file JS read.
       const rg = await rgGrep(root, { pattern, ignoreCase, includeGlobs: patterns, maxResults });
       if (rg !== null) {
-        const text = rg.length
-          ? untrusted(rg.map((m) => `${m.rel}:${m.line}: ${m.text.trim().slice(0, 200)}`).join("\n"))
+        const text = rg.matches.length
+          ? untrusted(rg.matches.map((m) => `${m.rel}:${m.line}: ${m.text.trim().slice(0, 200)}`).join("\n") + limitNote(rg.matches.length, rg.total, rg.stopped))
           : `No matches for /${pattern}/${ignoreCase ? "i" : ""}.`;
         return { content: [{ type: "text", text }] };
       }
@@ -493,20 +536,26 @@ export function createServer(session: Session): Server {
       });
 
       const results: string[] = [];
+      let total = 0;
+      let tooLarge = 0;
       let rawChars = 0;
-      const done = () => results.length >= maxResults && rawChars >= SHELL_OUTPUT_LIMIT;
+      const done = () => results.length >= maxResults && total > results.length && rawChars >= SHELL_OUTPUT_LIMIT;
       for (const file of files) {
         const rel = path.relative(root, file);
         if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
 
         const raw = await readFile(file, "utf8");
-        if (raw.length > 250_000) continue;
+        if (raw.length > 5_000_000) {
+          tooLarge++;
+          continue;
+        }
 
         const lines = raw.split(/\r?\n/);
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i] ?? "";
           if (re.test(line)) {
             const hit = `${rel}:${i + 1}: ${line.trim().slice(0, 200)}`;
+            total++;
             if (results.length < maxResults) results.push(hit);
             rawChars += hit.length + 1;
             if (done()) break;
@@ -515,14 +564,15 @@ export function createServer(session: Session): Server {
         if (done()) break;
       }
       noteCommandOutput(rawChars);
+      const skipped = tooLarge ? `\n\n[${tooLarge} file(s) over 5 MB were not searched.]` : "";
 
       return {
         content: [
           {
             type: "text",
             text: results.length
-              ? untrusted(results.join("\n"))
-              : `No matches for /${pattern}/${ignoreCase ? "i" : ""}.`,
+              ? untrusted(results.join("\n") + limitNote(results.length, total, done()) + skipped)
+              : `No matches for /${pattern}/${ignoreCase ? "i" : ""}.${skipped}`,
           },
         ],
       };
@@ -631,7 +681,7 @@ export function createServer(session: Session): Server {
       const root = resolveRoot(args);
       const text = await searchFiles(root, {
         query: String(args.query ?? ""),
-        patterns: [`**/*.{${CODE_EXTS},json,yml,yaml,toml,prisma,sql}`],
+        patterns: [`**/*.{${CODE_EXTS},${CONFIG_EXTS}}`],
         maxResults: 10,
         contextLines: 4,
         emptyMessage: `No code matches found for "${String(args.query ?? "")}".`,
@@ -688,11 +738,8 @@ export function createServer(session: Session): Server {
       const root = resolveRoot(args);
       const text = await searchFiles(root, {
         query: String(args.query ?? ""),
-        patterns: [
-          "**/routes/**/*.ts", "**/routes/**/*.tsx",
-          "**/controllers/**/*.ts", "**/api/**/*.ts",
-          "**/app/**/*.ts", "**/pages/api/**/*.ts", "**/*.ts",
-        ],
+        patterns: [`**/*.{${CODE_EXTS}}`],
+        rank: (rel) => (isRouteFile(rel) ? 0 : 1),
         maxResults: 10,
         contextLines: 5,
         emptyMessage: `No API endpoint matches found for "${String(args.query ?? "")}".`,
@@ -705,10 +752,11 @@ export function createServer(session: Session): Server {
       const root = resolveRoot(args);
       const text = await searchFiles(root, {
         query: String(args.query ?? ""),
-        patterns: [
-          "**/schema.ts", "**/schemas.ts", "**/types/**/*.ts",
-          "**/db/**/*.ts", "**/*.prisma", "**/*.sql", "**/*.zod.ts",
-        ],
+        patterns: [`**/*.{${CODE_EXTS},sql,prisma,graphql,gql,proto}`],
+        // Any mention counts in schema files; elsewhere only declarations do.
+        rank: (rel) => (isSchemaFile(rel) ? 0 : 1),
+        matchLine: (rel, line, query) =>
+          isSchemaFile(rel) ? line.toLowerCase().indexOf(query) : schemaDeclarationIndex(line, query),
         maxResults: 10,
         contextLines: 5,
         emptyMessage: `No schema matches found for "${String(args.query ?? "")}".`,
@@ -739,7 +787,7 @@ export function createServer(session: Session): Server {
       const text = await searchFiles(root, {
         query: name && exportPattern(name),
         regex: true,
-        patterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
+        patterns: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte}"],
         maxResults: 10,
         contextLines: 2,
         emptyMessage: `No exports found for "${name}".`,

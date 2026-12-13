@@ -14,6 +14,10 @@ All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](ht
 - Savings for search, git, test and shell tools count at most 30,000 characters per call, the point where assistants cut shell output themselves. `grep` previously claimed every match in the repo.
 
 ### Fixed
+- Searches say when results were left out. `search_code`, `search_docs`, `search_audits`, `find_references`, `find_exports`, `find_schema`, `find_api_endpoint` and `find_todos` stopped at 8 to 15 results without a word; they now name the other matching files. `grep` reports the total, and `get_project_tree` counts files below the chosen depth.
+- `find_api_endpoint` searches every supported language, not only TypeScript, and lists route files first.
+- `find_schema` finds types, classes and validators declared in any source file, not only in files such as `schema.ts`.
+- `find_exports` covers `.mjs`, `.cjs`, `.mts`, `.cts`, Vue and Svelte files. Code search also covers C, C++, Scala, Dart, Lua, Elixir, PowerShell, GraphQL, HTML and CSS.
 - `run_select` masks secret-looking columns. They were only masked in `sample_rows`. Renamed, computed, nested, whole-row and JSON forms are covered.
 - `grep` records savings without ripgrep too.
 - The usage ledger now records savings for every tool that trims output (shell, scripts, git, search, typecheck, tests, tree, web), not only file reads. It counts only text the tool actually held, so `trim_diagnostics` and stripped HTML markup are not credited.

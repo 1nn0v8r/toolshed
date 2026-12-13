@@ -107,6 +107,30 @@ export function symbolPattern(name: string): string {
   return `${before}${escaped}${after}`;
 }
 
+// Files that mostly hold schemas or types, where any mention of the query is relevant.
+const SCHEMA_FILE = /(?:^|\/)(?:schemas?|types?|models?)\.\w+$|(?:^|\/)(?:schemas?|types|models|db)\/|\.(?:zod|schema)\.\w+$|\.(?:prisma|sql|graphql|gql|proto)$/i;
+
+export function isSchemaFile(rel: string): boolean {
+  return SCHEMA_FILE.test(rel.replace(/\\/g, "/"));
+}
+
+const TYPE_DECLARATION = /^\s*(?:(?:export|default|declare|public|private|protected|internal|abstract|final|sealed|static|partial|data|const|pub(?:\([^)]*\))?)\s+)*(?:interface|type|enum|class|struct|record|trait|protocol)\s+[\w$]+/;
+const SCHEMA_VALUE = /^\s*(?:export\s+)?(?:(?:const|let|var)\s+)?[\w$]+\s*(?::[^=]+)?=\s*(?:(?:z|yup|[jJ]oi|Type)\s*(?:\.|$)|v\.(?:object|strictObject|looseObject)\(|(?:pg|mysql|sqlite)Table\(|new\s+(?:mongoose\.)?Schema\b|sequelize\.define\()/;
+
+// Position of `query` (lower case) in a line that declares a matching type or schema, else -1.
+export function schemaDeclarationIndex(line: string, query: string): number {
+  const at = line.toLowerCase().indexOf(query);
+  if (at < 0) return -1;
+  const type = line.match(TYPE_DECLARATION);
+  if (type) return at < type[0].length ? at : -1;
+  return SCHEMA_VALUE.test(line) ? at : -1;
+}
+
+// Files likely to define routes, listed before other files.
+export function isRouteFile(rel: string): boolean {
+  return /(?:^|\/)(?:routes?|routers?|controllers?|api|app|handlers?|endpoints?|urls|views|server)(?:\/|\.\w+$)/i.test(rel.replace(/\\/g, "/"));
+}
+
 // Lines that export `name` (ES modules and CommonJS), not lines that only use it.
 export function exportPattern(name: string): string {
   const sym = symbolPattern(name);
