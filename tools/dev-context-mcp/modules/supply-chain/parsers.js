@@ -537,13 +537,16 @@ export function splitNpmInstallArg(token) {
 }
 
 /**
- * Tokenize a shell command string preserving simple quotes.
+ * Tokenize a shell command string preserving simple quotes. A backslash at the
+ * end of a line continues the command on the next one.
  * @param {string} cmd
- * @returns {string[]}
+ * @returns {Array<{ text: string, line: number }>} `line` is 0 for the first line.
  */
 function tokenizeShell(cmd) {
-  /** @type {string[]} */
+  /** @type {Array<{ text: string, line: number }>} */
   const tokens = [];
+  let line = 0;
+  let startLine = 0;
   let cur = "";
   let quote = "";
   // True after a redirect operator such as `>` or `2>`: the next word is its
@@ -552,11 +555,20 @@ function tokenizeShell(cmd) {
   const flush = () => {
     if (!cur) return;
     if (skipWord) skipWord = false;
-    else tokens.push(cur);
+    else tokens.push({ text: cur, line: startLine });
     cur = "";
   };
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i];
+    if (!cur) startLine = line;
+    if (ch === "\\" && quote !== "'") {
+      const end = cmd.slice(i + 1).match(/^(?:\r?\n|\s*$)/);
+      if (end) {
+        if (end[0].includes("\n")) line += 1;
+        i += end[0].length;
+        continue;
+      }
+    }
     if (quote) {
       if (ch === quote) quote = "";
       else cur += ch;
@@ -588,10 +600,10 @@ function tokenizeShell(cmd) {
     if (ch === "&" || ch === "|" || ch === ";") {
       flush();
       if ((ch === "&" || ch === "|") && cmd[i + 1] === ch) {
-        tokens.push(ch + ch);
+        tokens.push({ text: ch + ch, line });
         i += 1;
       } else {
-        tokens.push(ch);
+        tokens.push({ text: ch, line });
       }
       continue;
     }
@@ -639,17 +651,18 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
   const meta = [];
 
   const tokens = tokenizeShell(cmdText);
-  /** @type {string[][]} */
+  /** @type {Array<Array<{ text: string, line: number }>>} */
   const segments = [[]];
   for (const tok of tokens) {
-    if (tok === "&&" || tok === "||" || tok === ";" || tok === "|" || tok === "&") {
+    if (["&&", "||", ";", "|", "&"].includes(tok.text)) {
       segments.push([]);
     } else {
       segments[segments.length - 1].push(tok);
     }
   }
 
-  for (const seg of segments) {
+  for (const words of segments) {
+    const seg = words.map((w) => w.text);
     if (seg.length === 0) continue;
     // Strip leading env assignments or sudo/corepack/env prefixes
     let idx = 0;
@@ -658,6 +671,8 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
     }
     const args = seg.slice(idx);
     if (args.length === 0) continue;
+    /** @param {number} j */
+    const lineOf = (j) => lineNum + words[idx + j].line;
 
     const head = path.basename(args[0]).toLowerCase();
     /** @type {Ecosystem | null} */
@@ -740,7 +755,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
               name: flagName,
               value: flagVal,
               file,
-              line: lineNum,
+              line: lineOf(j),
               rawLine: cmdText,
               ignoreComment,
             });
@@ -770,7 +785,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
           spec,
           section: isExecRunner ? "exec" : "install",
           file,
-          line: lineNum,
+          line: lineOf(j),
           sourceKind: "command",
           rawLine: cmdText,
           ignoreComment,
@@ -785,7 +800,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
           spec: parsed.spec,
           section: "install",
           file,
-          line: lineNum,
+          line: lineOf(j),
           sourceKind: "command",
           rawLine: cmdText,
           ignoreComment,
@@ -800,7 +815,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
           spec,
           section: "install",
           file,
-          line: lineNum,
+          line: lineOf(j),
           sourceKind: "command",
           rawLine: cmdText,
           ignoreComment,
@@ -815,7 +830,7 @@ export function parseInstallCommand(cmdText, file = "<command>", lineNum = 1, ig
           spec,
           section: "install",
           file,
-          line: lineNum,
+          line: lineOf(j),
           sourceKind: "command",
           rawLine: cmdText,
           ignoreComment,
@@ -850,15 +865,37 @@ export function parseFileContent(filePath, content) {
   /** @type {ExtractedMeta[]} */
   const meta = [];
 
+  const isDockerfile = /(?:docker|container)file/.test(base);
+  const seen = new Set();
+  /**
+   * @template {ExtractedDep | ExtractedMeta} T
+   * @param {T[]} found
+   * @returns {T[]}
+   */
+  const addNew = (found) =>
+    found.filter((x) => {
+      const key = JSON.stringify([x.line, x.ecosystem, x.name, "spec" in x ? x.spec : x.value]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      x.rawLine = (lines[x.line - 1] ?? x.rawLine).trim();
+      x.ignoreComment ||= hasIgnoreComment(lines, x.line - 1);
+      return true;
+    });
+
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i].trim();
     if (!line || line.startsWith("#")) continue;
     // Strip Dockerfile RUN prefix or YAML `- run:` prefix
     line = line.replace(/^RUN\s+/i, "").replace(/^-\s*run:\s*/i, "").replace(/^\$\s+/, "");
     if (!/(?:npm|pnpm|yarn|bun|npx|bunx|pip3?|uv|poetry|pipx|cargo|go)\s/.test(line)) continue;
+    // Follow up to 200 lines continued with a backslash. Dockerfiles may have comments in between.
+    for (let j = i + 1; j < Math.min(lines.length, i + 200) && line.endsWith("\\"); j++) {
+      const next = lines[j].trim();
+      line += `\n${isDockerfile && next.startsWith("#") ? "\\" : next}`;
+    }
     const res = parseInstallCommand(line, filePath, i + 1, hasIgnoreComment(lines, i));
-    deps.push(...res.deps);
-    meta.push(...res.meta);
+    deps.push(...addNew(res.deps));
+    meta.push(...addNew(res.meta));
   }
 
   return { deps, meta };

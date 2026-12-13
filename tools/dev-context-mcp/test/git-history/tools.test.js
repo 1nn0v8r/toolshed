@@ -371,3 +371,15 @@ test("git helpers: root detection, defaults and revision checks", () => {
 test("git() reports failures as ToolError, including a missing cwd tool error", async () => {
   await assert.rejects(git(repo.dir, ["definitely-not-a-command"]), ToolError);
 });
+
+test("blame_range shows the same date as the other tools, not the UTC date", async () => {
+  const dir = emptyRepo();
+  try {
+    put(dir, "late.txt", "one\n");
+    commit(dir, "Alice Anders", "late commit", "2026-03-10T00:30:00+0200");
+    assert.match(await callTool("blame_range", { path: "late.txt", startLine: 1, endLine: 1 }, dir), /2026-03-10/);
+    assert.match(await callTool("file_history", { path: "late.txt" }, dir), /2026-03-10/);
+  } finally {
+    cleanup(dir);
+  }
+});

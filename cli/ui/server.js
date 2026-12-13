@@ -14,8 +14,11 @@ import {
 } from "../clients.js";
 import { ensureCliToolReady, ensureMcpReady, getInstallStatus } from "../installer.js";
 import {
+  getActiveModules,
   getMcpPackageVersion,
+  getToolshedVersion,
   getUsageSummary,
+  hasPlaywright,
   measureModuleSchemaTokens,
   resetUsage,
 } from "../usage.js";
@@ -160,6 +163,11 @@ export function createUiServer(opts = {}) {
           cwd: toPosixPath(clientOpts.cwd),
           mcpEntry: toPosixPath(MCP_ENTRY),
           mcpVersion: getMcpPackageVersion(),
+          toolshedVersion: getToolshedVersion(),
+          nodeVersion: process.version,
+          playwrightInstalled: hasPlaywright(),
+          searchProviderEnv: Boolean(process.env.TAVILY_API_KEY || process.env.SEARXNG_URL),
+          activeModules: getActiveModules(clients),
           schemaMeasured: schema.measured,
           inContainer,
           mcpHttpUrl,

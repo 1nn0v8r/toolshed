@@ -14,6 +14,8 @@ All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](ht
 - Savings for search, git, test and shell tools count at most 30,000 characters per call, the point where assistants cut shell output themselves. `grep` previously claimed every match in the repo.
 
 ### Fixed
+- `scan_dependencies` and `check_install_command` follow commands continued with a backslash. They skipped packages on the continued lines and reported the backslash itself as a missing package.
+- `blame_range` shows the commit's own date like the other git tools, not the UTC date, which could be a day out.
 - Searches say when results were left out. `search_code`, `search_docs`, `search_audits`, `find_references`, `find_exports`, `find_schema`, `find_api_endpoint` and `find_todos` stopped at 8 to 15 results without a word; they now name the other matching files. `grep` reports the total, and `get_project_tree` counts files below the chosen depth.
 - `find_api_endpoint` searches every supported language, not only TypeScript, and lists route files first.
 - `find_schema` finds types, classes and validators declared in any source file, not only in files such as `schema.ts`.

@@ -2,8 +2,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { MCP_DIR, MCP_MODULES } from "./catalog.js";
+import { MCP_DIR, MCP_ENTRY, MCP_MODULES, REPO_ROOT } from "./catalog.js";
 
 /**
  * Resolve the local usage ledger path (~/.toolshed/usage.jsonl or TOOLSHED_USAGE_FILE).
@@ -26,6 +27,85 @@ export function getMcpPackageVersion() {
   } catch {
     return "4.2.0";
   }
+}
+
+/** Version of the installed toolshed app, or null if its package.json cannot be read. */
+export function getToolshedVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+    return typeof pkg.version === "string" ? pkg.version : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether browse_page and screenshot can load Playwright from this install. */
+export function hasPlaywright() {
+  try {
+    createRequire(MCP_ENTRY).resolve("playwright");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Modules switched on in at least one connected client, from their real configs.
+ * @param {Array<{ connected: boolean, configuredModules: string[] | null, hasDatabaseUrl: boolean }>} clients
+ * @returns {string[]}
+ */
+export function getActiveModules(clients) {
+  const on = new Set();
+  for (const c of clients) {
+    if (!c.connected) continue;
+    const ids = c.configuredModules ?? MCP_MODULES.filter((m) => m.defaultEnabled || (m.id === "db" && c.hasDatabaseUrl)).map((m) => m.id);
+    for (const id of ids.includes("all") ? MCP_MODULES.map((m) => m.id) : ids) on.add(id);
+  }
+  return MCP_MODULES.filter((m) => on.has(m.id)).map((m) => m.id);
+}
+
+const MAX_SERIES_DAYS = 30;
+
+/**
+ * Group calls into local-time buckets with no gaps: hours for 24h, otherwise days.
+ * @param {Array<{ ts: string, tokensSpent: number, tokensSaved: number }>} entries
+ * @param {string} range
+ * @param {number} now
+ */
+export function buildUsageSeries(entries, range, now) {
+  const hourly = range === "24h";
+  /** @param {number} ms */
+  const startOf = (ms) => {
+    const d = new Date(ms);
+    d.setMinutes(0, 0, 0);
+    if (!hourly) d.setHours(0);
+    return d;
+  };
+  const times = entries.map((e) => Date.parse(e.ts)).filter(Number.isFinite);
+  // A rolling 24 hours touches 25 clock hours, and 7 days touch 8 dates.
+  let count = hourly ? 25 : range === "7d" ? 8 : 7;
+  if (range === "all" && times.length) {
+    const first = startOf(times.reduce((a, b) => Math.min(a, b)));
+    const days = Math.round((startOf(now).getTime() - first.getTime()) / 86_400_000) + 1;
+    count = Math.min(MAX_SERIES_DAYS, Math.max(7, days));
+  }
+
+  /** @type {Map<number, { start: string, calls: number, tokensSpent: number, tokensSaved: number }>} */
+  const buckets = new Map();
+  for (let i = count - 1; i >= 0; i--) {
+    const d = startOf(now);
+    if (hourly) d.setTime(d.getTime() - i * 3_600_000);
+    else d.setDate(d.getDate() - i);
+    buckets.set(d.getTime(), { start: d.toISOString(), calls: 0, tokensSpent: 0, tokensSaved: 0 });
+  }
+  for (const e of entries) {
+    const b = buckets.get(startOf(Date.parse(e.ts)).getTime());
+    if (!b) continue;
+    b.calls += 1;
+    b.tokensSpent += e.tokensSpent;
+    b.tokensSaved += e.tokensSaved;
+  }
+  return { bucket: hourly ? "hour" : "day", points: [...buckets.values()] };
 }
 
 /**
@@ -112,7 +192,7 @@ export function getUsageSummary(opts = {}) {
   let tokensSpent = 0;
   let baselineTokens = 0;
   let tokensSaved = 0;
-  /** @type {Map<string, { tool: string, module: string, calls: number, tokensSpent: number, tokensSaved: number }>} */
+  /** @type {Map<string, { tool: string, module: string, calls: number, tokensSpent: number, tokensSaved: number, lastTs: string }>} */
   const toolMap = new Map();
   /** @type {Map<string, { module: string, calls: number, tokensSpent: number, tokensSaved: number }>} */
   const modMap = new Map();
@@ -122,8 +202,9 @@ export function getUsageSummary(opts = {}) {
     baselineTokens += e.baselineTokens;
     tokensSaved += e.tokensSaved;
 
-    const t = toolMap.get(e.tool) ?? { tool: e.tool, module: e.module, calls: 0, tokensSpent: 0, tokensSaved: 0 };
+    const t = toolMap.get(e.tool) ?? { tool: e.tool, module: e.module, calls: 0, tokensSpent: 0, tokensSaved: 0, lastTs: "" };
     t.calls += 1;
+    if (e.ts > t.lastTs) t.lastTs = e.ts;
     t.tokensSpent += e.tokensSpent;
     t.tokensSaved += e.tokensSaved;
     toolMap.set(e.tool, t);
@@ -161,6 +242,7 @@ export function getUsageSummary(opts = {}) {
     savingsPct,
     byTool,
     byModule,
+    series: buildUsageSeries(entries, range, now),
     recent,
   };
 }

@@ -31,9 +31,13 @@ test("clipText and clipLines", () => {
   assert.deepEqual(clipLines(["a"], 2), { lines: ["a"], dropped: 0 });
 });
 
-test("splitLines accepts LF and CRLF; isoDate is UTC", () => {
+test("splitLines accepts LF and CRLF; isoDate uses the given timezone, default UTC", () => {
   assert.deepEqual(splitLines("a\r\nb\nc"), ["a", "b", "c"]);
   assert.equal(isoDate(1767225600), "2026-01-01");
+  assert.equal(isoDate(1767225599), "2025-12-31");
+  assert.equal(isoDate(1767225599, "+0200"), "2026-01-01");
+  assert.equal(isoDate(1767225600, "-0330"), "2025-12-31");
+  assert.equal(isoDate(1767225600, "bad"), "2026-01-01");
 });
 
 test("parseNumstatLines handles binary, renames and noise", () => {

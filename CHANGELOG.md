@@ -5,10 +5,14 @@ All notable changes to the unified `toolshed` package (CLI, Web UI installer, Do
 ## 1.5.0 - 2026-12-13
 
 ### Changed
+- New **Overview** in Toolshed UI. It shows tokens saved and spent over time, every tool with its call count, the latest calls, and what needs attention: clients running another or missing copy of `dev-context`, unreadable configs, and tools that still need a key or Playwright. The count of tools that are on now comes from the connected clients' real configs. Numbers refresh every 15 seconds.
+- The usage tables say "found errors" when a diagnostics tool reports code errors, instead of marking the call as failed.
 - Ships `dev-context-mcp` 4.2.0. Savings on the **Token Usage** dashboard are now recorded for every tool that trims output, not only file reads, and `run_command` trims long output by default. See `tools/dev-context-mcp/CHANGELOG.md`.
 - Rebuilt the Claude Code plugin (1.3.0) from `dev-context-mcp` 4.2.0.
 
 ### Fixed
+- Updating a connected client keeps its own settings. It rewrote the whole `dev-context` entry, which dropped allow lists, timeouts, keys and the chosen modules.
+- The UI no longer fills in `REPO_ROOT` with the folder it was started from, which pinned clients to the wrong project.
 - Security and correctness fixes in `dev-context-mcp`: `get_env_vars` and `run_select` no longer expose secret values, `fetch_url` blocks more forms of private address in hardened HTTP mode, and `edit_file` writes `$` sequences literally.
 
 ## 1.4.0 - 2026-12-08
