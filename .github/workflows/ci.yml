@@ -218,16 +218,17 @@ jobs:
           R_ROOT: ${{ needs.root-cli.result }}
           R_LINUX: ${{ needs.test-linux.result }}
           R_HOSTED: ${{ needs.test-hosted.result }}
+          R_BROWSERS: ${{ needs.browsers.result }}
           R_INT: ${{ needs.integration.result }}
           TOOLS: ${{ needs.changes.outputs.tools }}
         run: |
           echo "changes: $R_CHANGES, root: $R_ROOT, tools: $TOOLS"
-          echo "linux: $R_LINUX, hosted: $R_HOSTED, integration: $R_INT"
+          echo "linux: $R_LINUX, hosted: $R_HOSTED, browsers: $R_BROWSERS, integration: $R_INT"
           if [ "$R_CHANGES" != "success" ] || [ "$R_ROOT" != "success" ]; then
             echo "::error::Change detection or root CLI tests failed."
             exit 1
           fi
           if [ "$TOOLS" = "[]" ]; then exit 0; fi
-          for r in "$R_LINUX" "$R_HOSTED" "$R_INT"; do
+          for r in "$R_LINUX" "$R_HOSTED" "$R_BROWSERS" "$R_INT"; do
             if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then exit 1; fi
           done
