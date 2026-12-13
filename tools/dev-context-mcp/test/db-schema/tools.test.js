@@ -148,7 +148,7 @@ test("run_select applies the guard before touching the database and caps rows", 
 
   const good = text(await client.callTool({ name: "run_select", arguments: { sql: "SELECT 1;" } }));
   assert.ok(good.includes("password_hash"));
-  assert.deepEqual(calls[0], { sql: "SELECT 1", opts: { maxRows: 3 } });
+  assert.deepEqual(calls[0], { sql: "SELECT 1", opts: { maxRows: 3, origins: true } });
 
   await client.callTool({ name: "run_select", arguments: { sql: "SELECT 1", maxRows: 100000 } });
   assert.equal(calls[1].opts.maxRows, 500);

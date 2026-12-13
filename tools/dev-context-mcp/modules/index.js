@@ -1,4 +1,6 @@
 // Barrel re-export of all consolidated MCP modules.
+export { trackRawOutput, noteRawOutput, noteCommandOutput, SHELL_OUTPUT_LIMIT } from "./raw-output.js";
+export { runShell } from "./shell.js";
 export {
   TOOLS as GIT_HISTORY_TOOLS,
   callTool as callGitHistoryTool,

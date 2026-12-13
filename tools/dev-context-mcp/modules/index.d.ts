@@ -1,5 +1,14 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
+export function trackRawOutput<T>(onRaw: (chars: number) => void, fn: () => T): T;
+export function noteRawOutput(chars: number): void;
+export function noteCommandOutput(chars: number): void;
+export const SHELL_OUTPUT_LIMIT: number;
+export function runShell(
+  command: string,
+  options: { cwd: string; timeout: number; maxBuffer: number; shell?: string | undefined }
+): Promise<{ stdout: string; stderr: string }>;
+
 export const GIT_HISTORY_TOOLS: Tool[];
 export function callGitHistoryTool(
   name: string,

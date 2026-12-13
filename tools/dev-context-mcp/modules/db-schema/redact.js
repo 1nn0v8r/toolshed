@@ -1,7 +1,7 @@
 // @ts-check
 // Helpers that keep credentials and secret-looking values out of any output.
 
-const SECRET_COLUMN = /password|passwd|secret|token|api[_\-\s]?key|hash|salt|ssn|card|cvv|iban|otp|private/i;
+const SECRET_COLUMN = /password|passwd|secret|token|api[_\-\s]?key|hash|salt|ssn|card|cvv|iban|otp|private|credential|authentication_string/i;
 
 /** @param {string} name */
 export function isSecretColumn(name) {

@@ -6,6 +6,7 @@ import { formatReport } from "./format.js";
 import { detectFormat, FORMATS, parseByFormat } from "./parsers.js";
 import { DEFAULT_TIMEOUT, MAX_TIMEOUT, RUNNERS, roots, runTests } from "./runner.js";
 import { clean, clipEnd, resolveDir, resolveFileInRoot } from "./util.js";
+import { noteRawOutput } from "../raw-output.js";
 
 const MAX_REPORT_BYTES = 50 * 1024 * 1024;
 
@@ -151,6 +152,7 @@ function parse(session, dir, args) {
   if (!st.isFile()) return result(`Not a file: ${args.path}`, true);
   if (st.size > MAX_REPORT_BYTES) return result(`Report too large (${st.size} bytes, max ${MAX_REPORT_BYTES}).`, true);
   const text = fs.readFileSync(file, "utf8");
+  noteRawOutput(text.length);
   const format = typeof args.format === "string" && args.format ? args.format : detectFormat(text);
   if (!format) return result("Could not detect the report format. Pass `format` (junit, jest-json, tap, go-json, mocha-json).", true);
   if (!FORMATS.includes(format)) return result(`Unknown format: ${format}. Use one of ${FORMATS.join(", ")}.`, true);
