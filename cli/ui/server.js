@@ -13,8 +13,10 @@ import {
   toPosixPath,
 } from "../clients.js";
 import { ensureCliToolReady, ensureMcpReady, getInstallStatus } from "../installer.js";
+import { saveBrowserChoice } from "../../tools/dev-context-mcp/modules/browsers.js";
 import {
   getActiveModules,
+  getBrowserState,
   getMcpPackageVersion,
   getToolshedVersion,
   getUsageSummary,
@@ -121,7 +123,7 @@ function openUrlInBrowser(url) {
 
 /**
  * Build the HTTP server instance (exported separately for testing).
- * @param {{ homeDir?: string, cwd?: string, inContainer?: boolean, mcpHttpUrl?: string, usageFile?: string }} [opts]
+ * @param {{ homeDir?: string, cwd?: string, inContainer?: boolean, mcpHttpUrl?: string, usageFile?: string, settingsFile?: string }} [opts]
  */
 export function createUiServer(opts = {}) {
   const clientOpts = {
@@ -132,6 +134,7 @@ export function createUiServer(opts = {}) {
   const mcpHttpUrl = opts.mcpHttpUrl ?? process.env.TOOLSHED_MCP_URL ?? "http://127.0.0.1:4318/mcp";
   const allowContainerConnect = process.env.TOOLSHED_ALLOW_CONTAINER_CONNECT === "1";
   const usageFile = opts.usageFile;
+  const browserEnv = opts.settingsFile ? { ...process.env, TOOLSHED_SETTINGS_FILE: opts.settingsFile } : process.env;
 
   return http.createServer(async (req, res) => {
     if (!isLocalOriginAllowed(req)) {
@@ -166,6 +169,7 @@ export function createUiServer(opts = {}) {
           toolshedVersion: getToolshedVersion(),
           nodeVersion: process.version,
           playwrightInstalled: hasPlaywright(),
+          browser: getBrowserState(browserEnv),
           searchProviderEnv: Boolean(process.env.TAVILY_API_KEY || process.env.SEARXNG_URL),
           activeModules: getActiveModules(clients),
           schemaMeasured: schema.measured,
@@ -188,6 +192,13 @@ export function createUiServer(opts = {}) {
       if (method === "POST" && url.pathname === "/api/usage/reset") {
         const resReset = resetUsage(usageFile);
         sendJson(res, 200, { ok: true, ...resReset, ...getUsageSummary({ filePath: usageFile, range: "all" }) });
+        return;
+      }
+
+      if (method === "POST" && url.pathname === "/api/browser") {
+        const body = await readJsonBody(req);
+        saveBrowserChoice(String(body.browser || ""), browserEnv);
+        sendJson(res, 200, { ok: true, browser: getBrowserState(browserEnv) });
         return;
       }
 

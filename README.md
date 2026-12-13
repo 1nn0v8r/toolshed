@@ -57,7 +57,7 @@ All tools support **Windows, macOS, and Linux** and require **Node.js 20+**.
 
 ### Unified MCP server for AI assistants
 
-Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.2.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
+Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.3.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
 
 | Module | What it does | Default |
 |---|---|---|
@@ -65,7 +65,7 @@ Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4
 | `git-history` | File history, grouped blame, line origin, commit search (pickaxe), churn, and contributors. | ON |
 | `diagnostics` | Runs project typecheckers and linters (`tsc`, `eslint`, `pyright`, `ruff`, `cargo`) with deduplicated output. | ON |
 | `test-report` | Auto-detects test runners and returns only failing tests with trimmed stacks. | ON |
-| `web` | Fetches stripped page text, web search, and optional Playwright browsing/screenshots. | ON |
+| `web` | Fetches stripped page text, web search, and browsing/screenshots in your own browser. | ON |
 | `supply-chain` | Catches AI-hallucinated (slopsquatted), typosquatted, brand-new, and deprecated packages on npm, PyPI, crates.io, and Go. | ON |
 | `db` | Read-only PostgreSQL/MySQL schema inspection and guarded `SELECT` queries. | Auto (when `DATABASE_URL` is set) |
 
@@ -155,7 +155,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.5.0/toolshed-1.5.0.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.6.0/toolshed-1.6.0.tgz
 toolshed ui
 ```
 

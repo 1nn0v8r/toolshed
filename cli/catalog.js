@@ -55,7 +55,7 @@ export const MCP_MODULES = [
   {
     id: "web",
     name: "Web & Browser",
-    description: "Fetch stripped page text, web search, and optional Playwright rendering/screenshots.",
+    description: "Fetch stripped page text, web search, and rendering/screenshots in your own browser.",
     toolCount: 4,
     defaultEnabled: true,
     tools: ["fetch_url", "web_search", "browse_page", "screenshot"],

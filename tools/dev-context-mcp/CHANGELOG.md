@@ -2,6 +2,16 @@
 
 All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](https://semver.org).
 
+## 4.3.0 - 2026-12-14
+
+### Added
+- `browse_page` and `screenshot` use the system's default browser on Windows, macOS and Linux. Supported: Chrome, Edge, Firefox, Brave, Vivaldi, Opera and Chromium. If the default cannot be controlled (Safari, for example), another installed browser is used and the result says so.
+- Pick a browser in Toolshed UI, with `MCP_BROWSER` (a name or a full path), or per call with the `browser` option. A browser picked by name is never swapped for another.
+
+### Changed
+- `playwright-core` is now a dependency, so the browser tools work without a browser download. Pages still open hidden with an empty profile, without your logins.
+- Results name the browser that was used.
+
 ## 4.2.0 - 2026-12-13
 
 ### Added

@@ -252,14 +252,14 @@ Every repo-aware tool also accepts an optional `repoRoot` argument, so one sessi
 |---|---|
 | `fetch_url` | Fetches a URL and strips HTML to text (15k characters by default). |
 | `web_search` | SearXNG (`SEARXNG_URL`), then Tavily (`TAVILY_API_KEY`), then keyless DuckDuckGo. |
-| `browse_page` | Renders a JavaScript page with Playwright and returns its text. |
-| `screenshot` | Playwright PNG, saved in the repo or returned inline. |
+| `browse_page` | Renders a JavaScript page in your browser and returns its text. |
+| `screenshot` | PNG of a page in your browser, saved in the repo or returned inline. |
 
-`browse_page` and `screenshot` need Playwright, which is optional (about 700 MB):
+`browse_page` and `screenshot` open pages in your system's default browser. They run hidden with an empty profile, so pages never see your logins, cookies or history.
 
-```bash
-npm install playwright && npx playwright install chromium
-```
+Chrome, Edge, Firefox, Brave, Vivaldi, Opera and Chromium are supported. Safari cannot be controlled, so another installed browser is used instead. To pick one yourself, use the **Browser** setting in Toolshed UI, set `MCP_BROWSER`, or ask your assistant to use a browser by name.
+
+No supported browser on the machine? Download Playwright's own with `npx playwright-core install chromium`.
 
 ---
 
@@ -272,6 +272,7 @@ All settings are environment variables. None are required for local stdio use.
 | `REPO_ROOT` | Pin the starting repo root. |
 | `MCP_SHELL` | Shell for `run_command`. Default: `/bin/sh` on macOS/Linux; Git Bash on Windows when installed, else `cmd.exe`. |
 | `MCP_RIPGREP_PATH` | Explicit `rg` binary. Otherwise found on `PATH`, else a JavaScript fallback is used. |
+| `MCP_BROWSER` | Browser for `browse_page` and `screenshot`: `default`, `chrome`, `edge`, `firefox`, `brave`, `vivaldi`, `opera`, `chromium`, `bundled`, or the full path of a browser. Overrides the Toolshed UI setting. |
 | `SEARXNG_URL` | Use a SearXNG instance for `web_search`. |
 | `TAVILY_API_KEY` | Use Tavily for `web_search` when `SEARXNG_URL` is unset. |
 | `MCP_TRANSPORT` | `stdio` (default) or `http`. The flags `--stdio` and `--http` also work. |
@@ -331,7 +332,7 @@ Only expose the HTTP server beyond localhost behind a TLS reverse proxy.
 | Tools operate on the wrong folder | Set `REPO_ROOT` in the client config, or call `set_repo_root`. |
 | `run_command` fails on Windows with POSIX commands | Install [Git for Windows](https://git-scm.com/download/win) for Git Bash, or set `MCP_SHELL`. |
 | Search is slow on large repos | Install ripgrep. |
-| `browse_page` says Playwright is missing | Run the Playwright install command under [Web](#web). |
+| `browse_page` says no browser could be started | Install a supported browser, or pick another one. See [Web](#web). |
 | Changes to `src/` have no effect | Run `npm run build`, then reconnect the server. |
 
 ---

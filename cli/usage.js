@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { BROWSERS, findBrowsers, findDefaultBrowser, readBrowserChoice, resolveBrowser } from "../tools/dev-context-mcp/modules/browsers.js";
 import { MCP_DIR, MCP_ENTRY, MCP_MODULES, REPO_ROOT } from "./catalog.js";
 
 /**
@@ -23,9 +24,9 @@ export function getUsageFilePath(overridePath) {
 export function getMcpPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(MCP_DIR, "package.json"), "utf8"));
-    return typeof pkg.version === "string" ? pkg.version : "4.2.0";
+    return typeof pkg.version === "string" ? pkg.version : "4.3.0";
   } catch {
-    return "4.2.0";
+    return "4.3.0";
   }
 }
 
@@ -41,12 +42,54 @@ export function getToolshedVersion() {
 
 /** Whether browse_page and screenshot can load Playwright from this install. */
 export function hasPlaywright() {
-  try {
-    createRequire(MCP_ENTRY).resolve("playwright");
-    return true;
-  } catch {
-    return false;
+  const { resolve } = createRequire(MCP_ENTRY);
+  return ["playwright", "playwright-core"].some((name) => {
+    try {
+      resolve(name);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Whether Playwright's own Chromium has been downloaded. */
+function hasBundledBrowser() {
+  const require = createRequire(MCP_ENTRY);
+  for (const name of ["playwright", "playwright-core"]) {
+    try {
+      return fs.existsSync(require(name).chromium.executablePath());
+    } catch {
+      // Try the next one.
+    }
   }
+  return false;
+}
+
+/**
+ * What the dashboard needs to show and change the browser choice.
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function getBrowserState(env = process.env) {
+  const installed = findBrowsers();
+  const def = findDefaultBrowser();
+  const { choice, source } = readBrowserChoice(env);
+  let using = null;
+  let error = null;
+  try {
+    using = resolveBrowser(choice).targets[0]?.name ?? null;
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+  return {
+    choice,
+    source,
+    defaultName: def ? BROWSERS.find((b) => b.id === def.id)?.name ?? def.name : null,
+    bundled: hasBundledBrowser(),
+    installed: installed.map(({ id, name }) => ({ id, name })),
+    using,
+    error,
+  };
 }
 
 /**

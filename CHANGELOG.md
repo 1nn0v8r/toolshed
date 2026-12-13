@@ -2,6 +2,16 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.6.0 - 2026-12-14
+
+### Added
+- **Browser** setting on the Overview: pick the browser that opens pages for your AI clients. It starts on the system default and applies to every client at once, without a restart.
+- `browse_page` and `screenshot` work in a normal install. They needed a separate Playwright download.
+
+### Changed
+- Ships `dev-context-mcp` 4.3.0. See `tools/dev-context-mcp/CHANGELOG.md`.
+- Rebuilt the Claude Code plugin (1.4.0) from `dev-context-mcp` 4.3.0.
+
 ## 1.5.0 - 2026-12-13
 
 ### Changed

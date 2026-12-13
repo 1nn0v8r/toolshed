@@ -350,6 +350,29 @@ describe("overview data", () => {
     }
   }));
 
+  it("saves the browser choice and rejects anything that is not a browser", () => inTmp(async (dir) => {
+    const settingsFile = path.join(dir, "settings.json");
+    fs.writeFileSync(settingsFile, '{"other":1}');
+    const server = createUiServer({ homeDir: dir, cwd: dir, inContainer: false, settingsFile });
+    await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+    try {
+      const base = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}`;
+      /** @param {unknown} browser @param {Record<string, string>} [headers] */
+      const post = (browser, headers = {}) => fetch(`${base}/api/browser`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ browser }) });
+      const before = (await (await fetch(`${base}/api/state`)).json()).browser;
+      assert.deepEqual([before.choice, before.source], ["default", "default"]);
+      assert.ok(Array.isArray(before.installed));
+
+      const saved = await (await post("firefox")).json();
+      assert.deepEqual([saved.browser.choice, saved.browser.source], ["firefox", "settings"]);
+      for (const bad of ["C:\\evil.exe", "/bin/sh", "", null, { a: 1 }]) assert.equal((await post(bad)).status, 400);
+      assert.equal((await post("edge", { origin: "https://evil.example" })).status, 403);
+      assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile, "utf8")), { other: 1, browser: "firefox" });
+    } finally {
+      server.close();
+    }
+  }));
+
   it("keeps a client's own settings when it is updated", () => inTmp((dir) => {
     const opts = { homeDir: dir, cwd: dir, entryPath: "/new/dist/server.js" };
     const file = path.join(dir, ".cursor", "mcp.json");

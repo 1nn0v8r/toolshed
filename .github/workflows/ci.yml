@@ -126,6 +126,29 @@ jobs:
       - name: Test
         run: npm test
 
+  browsers:
+    # GitHub's Ubuntu image has Chrome, Edge and Firefox; the self-hosted runner may have none.
+    name: dev-context-mcp browsers / ubuntu-latest
+    needs: changes
+    if: contains(needs.changes.outputs.tools, 'dev-context-mcp')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/dev-context-mcp
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: npm ci
+
+      - name: Test in real browsers
+        run: node --test test/browsers/browsers.test.js test/e2e/all-tools.test.js
+
   integration:
     name: dev-context-mcp db integration
     needs: changes
@@ -185,7 +208,7 @@ jobs:
   # fails, passes when nothing changed, and otherwise needs every test job to pass.
   ci:
     name: ci
-    needs: [changes, root-cli, test-linux, test-hosted, integration]
+    needs: [changes, root-cli, test-linux, test-hosted, browsers, integration]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -2,8 +2,8 @@
 //
 //   • fetch_url   , GET a URL, return readable text (HTML stripped) or raw body.
 //   • web_search  , Brave (BRAVE_API_KEY) → keyless DuckDuckGo → Tavily (TAVILY_API_KEY).
-//   • browse_page , render a JS page with Playwright (lazy/optional) and read text.
-//   • screenshot  , Playwright screenshot to a file or inline image.
+//   • browse_page , render a JS page in the chosen browser and read text.
+//   • screenshot  , screenshot in the chosen browser, to a file or inline image.
 //
 // All network egress is SSRF-guarded in hardened (HTTP) mode: only http(s),
 // and private/loopback targets are blocked (checked across redirects + DNS).
@@ -16,7 +16,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import type { Tool, CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { untrusted, safePathIn } from "./util.js";
 import { confineRoot, type Session } from "./security.js";
-import { noteRawOutput } from "../modules/index.js";
+import { BROWSER_CHOICES, noteRawOutput, readBrowserChoice, resolveBrowser } from "../modules/index.js";
 
 type ToolResult = CallToolResult;
 
@@ -281,31 +281,70 @@ async function webSearch(args: Record<string, unknown>): Promise<ToolResult> {
   return { content: [{ type: "text", text: untrusted(`Search results for "${query}" (provider: ${provider}):\n\n${body}`) }] };
 }
 
-// ─── Playwright (lazy / optional) ─────────────────────────────────────────────
+// ─── browser (the system default, or the one the user picked) ────────────────
 
 const PLAYWRIGHT_HINT =
   "Playwright is not installed, so browser tools are disabled. To enable them, run:\n" +
-  "  npm install playwright && npx playwright install chromium\n" +
-  "(In Docker, use the 'browser' image profile.) Until then, use fetch_url for static pages.";
+  "  npm install playwright-core\n" +
+  "It drives a browser you already have. Until then, use fetch_url for static pages.";
 
-async function loadChromium(): Promise<any | null> {
-  try {
-    // Indirect specifier so tsc doesn't statically resolve the optional dep.
-    const spec = "playwright";
-    const pw = await import(spec);
-    return pw.chromium ?? null;
-  } catch {
-    return null;
+type Launcher = { launch: (o: unknown) => Promise<any> };
+
+async function loadPlaywright(): Promise<{ chromium: Launcher; firefox: Launcher } | null> {
+  // The full package also knows its own bundled Chromium, so it goes first.
+  // Indirect specifiers so tsc doesn't statically resolve them.
+  for (const spec of ["playwright", "playwright-core"]) {
+    try {
+      const pw = await import(spec);
+      return pw.default ?? pw;
+    } catch {
+      // Try the next one.
+    }
   }
+  return null;
 }
 
-// Chromium can't use its setuid sandbox as a non-root user inside a container;
-// MCP_CHROMIUM_NO_SANDBOX=1 (set in the Docker browser image) drops it. The
-// container itself provides the isolation.
-function launchOptions(): { headless: boolean; args: string[] } {
-  const args: string[] = [];
-  if (process.env.MCP_CHROMIUM_NO_SANDBOX) args.push("--no-sandbox", "--disable-setuid-sandbox");
-  return { headless: true, args };
+/**
+ * Start the browser headless with an empty temporary profile, so pages never
+ * see the user's logins, cookies or history.
+ */
+async function openBrowser(args: Record<string, unknown>): Promise<{ browser: any; label: string } | null> {
+  const asked = String(args.browser ?? "").trim().toLowerCase();
+  // Tool input may only name a browser. A path is the user's to set, in MCP_BROWSER.
+  if (asked && !BROWSER_CHOICES.includes(asked)) {
+    throw new Error(`Unknown browser: ${asked}. Use one of: ${BROWSER_CHOICES.join(", ")}.`);
+  }
+  const pw = await loadPlaywright();
+  if (!pw) return null;
+
+  const { targets, wanted } = resolveBrowser(asked || readBrowserChoice().choice);
+  const failures: string[] = [];
+  for (const t of targets) {
+    const launchArgs: string[] = [];
+    // Chromium can't use its setuid sandbox as a non-root user inside a container;
+    // MCP_CHROMIUM_NO_SANDBOX=1 (set in the Docker browser image) drops it. The
+    // container itself provides the isolation.
+    if (t.engine === "chromium" && process.env.MCP_CHROMIUM_NO_SANDBOX) launchArgs.push("--no-sandbox", "--disable-setuid-sandbox");
+    try {
+      const browser = await pw[t.engine].launch({
+        headless: true,
+        args: launchArgs,
+        timeout: 30_000,
+        ...(t.path ? { executablePath: t.path } : {}),
+        // Playwright's own protocol needs its patched Firefox; this channel drives a normal one.
+        ...(t.engine === "firefox" ? { channel: "moz-firefox" } : {}),
+      });
+      const instead = wanted && wanted !== t.name ? ` (the default, ${wanted}, could not be used)` : "";
+      return { browser, label: `${t.name} ${browser.version()}${instead}` };
+    } catch (e) {
+      const reason = (e as Error).message.split("\n").find((l) => l.trim()) ?? "unknown error";
+      failures.push(`${t.name}: ${/Executable doesn't exist/.test(reason) ? "not installed" : reason.slice(0, 200)}`);
+    }
+  }
+  throw new Error(
+    `no browser could be started.\n${failures.join("\n")}\n` +
+      "Install Chrome, Edge or Firefox, or pick another browser in Toolshed UI or with MCP_BROWSER."
+  );
 }
 
 async function browsePage(args: Record<string, unknown>, session: Session): Promise<ToolResult> {
@@ -313,16 +352,13 @@ async function browsePage(args: Record<string, unknown>, session: Session): Prom
   if (!url) throw new Error("url is required.");
   await assertAllowed(url, session);
 
-  const chromium = (await loadChromium()) as
-    | { launch: (o: unknown) => Promise<any> }
-    | null;
-  if (!chromium) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
-
   const waitMs = Math.min(Number(args.waitMs ?? 0) || 0, 15_000);
   const selector = String(args.selector ?? "").trim();
   const maxChars = Math.min(Number(args.maxChars ?? 15_000) || 15_000, 50_000);
 
-  const browser = await chromium.launch(launchOptions());
+  const opened = await openBrowser(args);
+  if (!opened) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
+  const { browser, label } = opened;
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
@@ -332,7 +368,7 @@ async function browsePage(args: Record<string, unknown>, session: Session): Prom
       : await page.evaluate(() => (globalThis as any).document.body.innerText);
     noteRawOutput(text.length);
     const clipped = text.length > maxChars ? `${text.slice(0, maxChars)}\n... [truncated]` : text;
-    return { content: [{ type: "text", text: untrusted(`URL: ${url}\n\n${clipped}`) }] };
+    return { content: [{ type: "text", text: untrusted(`URL: ${url}\nBrowser: ${label}\n\n${clipped}`) }] };
   } finally {
     await browser.close();
   }
@@ -343,15 +379,12 @@ async function screenshot(args: Record<string, unknown>, session: Session): Prom
   if (!url) throw new Error("url is required.");
   await assertAllowed(url, session);
 
-  const chromium = (await loadChromium()) as
-    | { launch: (o: unknown) => Promise<any> }
-    | null;
-  if (!chromium) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
-
   const fullPage = Boolean(args.fullPage);
   const outPath = String(args.path ?? "").trim();
 
-  const browser = await chromium.launch(launchOptions());
+  const opened = await openBrowser(args);
+  if (!opened) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
+  const { browser, label } = opened;
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: "networkidle", timeout: 30_000 });
@@ -363,11 +396,11 @@ async function screenshot(args: Record<string, unknown>, session: Session): Prom
       const dest = safePathIn(root, outPath);
       await mkdir(path.dirname(dest), { recursive: true });
       await writeFile(dest, buf);
-      return { content: [{ type: "text", text: `Screenshot of ${url} saved to ${outPath} (${buf.length} bytes).` }] };
+      return { content: [{ type: "text", text: `Screenshot of ${url} saved to ${outPath} (${buf.length} bytes, ${label}).` }] };
     }
     return {
       content: [
-        { type: "text", text: `Screenshot of ${url} (${buf.length} bytes):` },
+        { type: "text", text: `Screenshot of ${url} (${buf.length} bytes, ${label}):` },
         { type: "image", data: buf.toString("base64"), mimeType: "image/png" },
       ],
     };
@@ -438,8 +471,8 @@ export function getWebToolDefinitions(): Tool[] {
     {
       name: "browse_page",
       description:
-        "Render a JavaScript-heavy page in a headless browser (Playwright) and return its text. " +
-        "Requires Playwright to be installed; otherwise returns setup instructions. Use fetch_url for static pages.",
+        "Render a JavaScript-heavy page in the user's default or chosen browser and return its text. " +
+        "Runs hidden, without the user's logins. Use fetch_url for static pages.",
       inputSchema: {
         type: "object",
         properties: {
@@ -447,6 +480,7 @@ export function getWebToolDefinitions(): Tool[] {
           selector: { type: "string", description: "Optional CSS selector to extract text from (else whole body)." },
           waitMs: { type: "number", description: "Extra wait after load, ms (max 15000)." },
           maxChars: { type: "number", description: "Max characters to return. Default 15000, max 50000." },
+          browser: { type: "string", enum: BROWSER_CHOICES, description: "Only if the user names a browser. Omit to use theirs." },
         },
         required: ["url"],
       },
@@ -454,14 +488,15 @@ export function getWebToolDefinitions(): Tool[] {
     {
       name: "screenshot",
       description:
-        "Screenshot a page with a headless browser (Playwright). Saves to `path` (relative to repo root) if given, " +
-        "otherwise returns an inline PNG. Requires Playwright; otherwise returns setup instructions.",
+        "Screenshot a page in the user's default or chosen browser. Saves to `path` (relative to repo root) if given, " +
+        "otherwise returns an inline PNG.",
       inputSchema: {
         type: "object",
         properties: {
           url: { type: "string", description: "Absolute http(s) URL." },
           fullPage: { type: "boolean", description: "Capture the full scrollable page. Default false." },
           path: { type: "string", description: "Optional repo-relative path to save the PNG to." },
+          browser: { type: "string", enum: BROWSER_CHOICES, description: "Only if the user names a browser. Omit to use theirs." },
         },
         required: ["url"],
       },

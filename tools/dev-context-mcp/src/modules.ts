@@ -89,7 +89,7 @@ export const MODULE_CATALOG: readonly ModuleInfo[] = [
   {
     name: "web",
     label: "Web & Browser",
-    description: "Fetch URLs, web search, and optional Playwright browsing/screenshots.",
+    description: "Fetch URLs, web search, and browsing/screenshots in your own browser.",
     defaultEnabled: true,
   },
   {

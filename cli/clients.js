@@ -373,13 +373,14 @@ function renderCodexTomlSection(entry, extras = { main: [], env: [] }) {
  * @param {{ command?: unknown, args?: unknown, url?: unknown, env?: unknown } | null} entry
  */
 export function describeServer(entry) {
-  const none = { serverPath: null, serverMissing: false, serverVersion: null, usesThisInstall: false, hasSearchProvider: false };
+  const none = { serverPath: null, serverMissing: false, serverVersion: null, usesThisInstall: false, hasSearchProvider: false, hasOwnBrowser: false };
   if (!entry || typeof entry !== "object") return none;
   const env = entry.env && typeof entry.env === "object" ? /** @type {Record<string, unknown>} */ (entry.env) : {};
   const hasSearchProvider = Boolean(env.TAVILY_API_KEY || env.SEARXNG_URL);
+  const hasOwnBrowser = Boolean(env.MCP_BROWSER);
   const args = Array.isArray(entry.args) ? entry.args.map(String) : [];
   const script = args.find((a) => /\.(?:js|mjs|cjs|ts)$/.test(a) && path.isAbsolute(a));
-  if (!script) return { ...none, hasSearchProvider };
+  if (!script) return { ...none, hasSearchProvider, hasOwnBrowser };
 
   const serverPath = toPosixPath(script);
   const same = (/** @type {string} */ p) => (process.platform === "win32" ? p.toLowerCase() : p);
@@ -396,6 +397,7 @@ export function describeServer(entry) {
     serverVersion,
     usesThisInstall: same(serverPath) === same(toPosixPath(MCP_ENTRY)),
     hasSearchProvider,
+    hasOwnBrowser,
   };
 }
 
