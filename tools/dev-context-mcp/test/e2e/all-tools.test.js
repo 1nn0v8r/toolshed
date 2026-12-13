@@ -637,10 +637,13 @@ function suite(label, useRg) {
 
     test("grep records what it left out", async () => {
       const rows = () => fs.readFileSync(path.join(tmp, "usage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-      const n = rows().length;
+      // Rows are written in the background, so an earlier call's row can land late: wait for grep's own.
+      const greps = () => rows().filter((r) => r.tool === "grep");
+      const n = greps().length;
       await ok("grep", { pattern: "^line \\d+$", glob: "*.txt", maxResults: 5 });
-      for (let i = 0; i < 100 && rows().length === n; i++) await new Promise((r) => setTimeout(r, 20));
-      assert.ok(rows().at(-1).tokensSaved > 1000, JSON.stringify(rows().at(-1)));
+      for (let i = 0; i < 250 && greps().length === n; i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(greps().length, n + 1);
+      assert.ok(greps().at(-1).tokensSaved > 1000, JSON.stringify(greps().at(-1)));
     });
 
     test("every registered tool was exercised", async () => {
