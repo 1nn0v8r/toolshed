@@ -9,10 +9,9 @@ import fg from "fast-glob";
 import { readFile, writeFile, mkdir, unlink, stat, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { exec as execCb, spawnSync } from "node:child_process";
-import { promisify } from "node:util";
+import { spawnSync } from "node:child_process";
 
-import { EXCLUDES, untrusted, fileExists, safePathIn, clamp, clip, execErrorText } from "./util.js";
+import { EXCLUDES, untrusted, fileExists, safePathIn, clamp, clip, clipLine, execErrorText, envKeys, symbolPattern, exportPattern } from "./util.js";
 import {
   TOOL_CAPS,
   capabilityError,
@@ -32,8 +31,11 @@ import {
   handleExtensionTool,
 } from "./modules.js";
 import { measureResultChars, recordToolUsage } from "./usage.js";
+import { noteCommandOutput, noteRawOutput, runShell, SHELL_OUTPUT_LIMIT, trackRawOutput } from "../modules/index.js";
+import { cleanOutput, DEFAULT_OUTPUT_CHARS, MAX_OUTPUT_CHARS, OutputStore, trimOutput } from "./output.js";
 
-const exec = promisify(execCb);
+// Git's well-known id for a tree with no files.
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 // Source-file extensions searched by code tools (brace-expansion body for globs).
 // find_exports keeps its JS/TS-only globs since it matches `export` syntax.
@@ -104,10 +106,11 @@ function getArgs(request: { params: { arguments?: unknown } }): Record<string, u
 
 export function createServer(session: Session): Server {
   const server = new Server(
-    { name: "dev-context-mcp", version: "4.1.0" },
+    { name: "dev-context-mcp", version: "4.2.0" },
     { capabilities: { tools: {} } }
   );
   const extState = createExtensionState(session.root);
+  const outputs = new OutputStore();
   const origClose = server.close.bind(server);
   server.close = async () => {
     await extState.close();
@@ -145,15 +148,18 @@ export function createServer(session: Session): Server {
   // Fixed-command runner for git/quality tools (not the arbitrary-shell tool).
   const runCommand = async (command: string, cwd = session.root) => {
     try {
-      const { stdout, stderr } = await exec(command, {
+      const { stdout, stderr } = await runShell(command, {
         cwd,
         timeout: 60_000,
         maxBuffer: 1024 * 500,
       });
       const body = `${stdout ?? ""}${stderr ? `\n[stderr]\n${stderr}` : ""}`.trim();
+      noteCommandOutput(body.length);
       return clip(body || "Command completed with no output.", 20_000);
     } catch (error: unknown) {
-      return clip(execErrorText(error), 20_000);
+      const body = execErrorText(error);
+      noteCommandOutput(body.length);
+      return clip(body, 20_000);
     }
   };
 
@@ -167,6 +173,8 @@ export function createServer(session: Session): Server {
     regex?: boolean;
     /** Return results without the untrusted prefix (caller wraps once). */
     raw?: boolean;
+    /** Search dot-directories too (needed for .claude/...). */
+    hidden?: boolean;
   }): Promise<string> => {
     const rawQuery = options.query.trim();
     if (!rawQuery) return "Please provide a search query.";
@@ -174,7 +182,7 @@ export function createServer(session: Session): Server {
     // Build a matcher (for extracting context lines) and an rg pattern spec that
     // agree on semantics, so ripgrep's candidate files and the JS line-matcher
     // never disagree.
-    let matcher: (line: string) => boolean;
+    let matchIndex: (line: string) => number;
     let fixed: boolean;
     if (options.regex) {
       let re: RegExp;
@@ -183,11 +191,11 @@ export function createServer(session: Session): Server {
       } catch {
         return options.emptyMessage; // invalid regex → treat as no matches
       }
-      matcher = (line) => re.test(line);
+      matchIndex = (line) => line.search(re);
       fixed = false;
     } else {
       const q = rawQuery.toLowerCase();
-      matcher = (line) => line.toLowerCase().includes(q);
+      matchIndex = (line) => line.toLowerCase().indexOf(q);
       fixed = true;
     }
 
@@ -198,6 +206,7 @@ export function createServer(session: Session): Server {
       fixed,
       ignoreCase: true,
       includeGlobs: options.patterns,
+      hidden: options.hidden ?? false,
     });
     if (files === null) {
       files = await cachedGlob(root, [...options.patterns, ...EXCLUDES], {
@@ -208,6 +217,7 @@ export function createServer(session: Session): Server {
     files.sort();
 
     const results: string[] = [];
+    let rawChars = 0;
 
     for (const file of files) {
       const relativePath = path.relative(root, file);
@@ -218,20 +228,27 @@ export function createServer(session: Session): Server {
 
       const lines = raw.split(/\r?\n/);
 
+      let shown = false;
+      let countedTo = 0;
       for (let i = 0; i < lines.length; i++) {
-        const line = lines[i] ?? "";
-        if (matcher(line)) {
-          const start = Math.max(0, i - options.contextLines);
-          const end = Math.min(lines.length, i + options.contextLines + 1);
-          const snippet = lines.slice(start, end).join("\n");
+        const at = matchIndex(lines[i] ?? "");
+        if (at < 0) continue;
+        const start = Math.max(0, i - options.contextLines);
+        const end = Math.min(lines.length, i + options.contextLines + 1);
+        if (options.matchAll || !shown) {
+          const snippet = lines.slice(start, end).map((l, j) => clipLine(l, start + j === i ? at : 0)).join("\n");
           results.push(`File: ${relativePath}\nLines: ${start + 1}-${end}\n\n${snippet}`);
-          if (!options.matchAll) break;
+          shown = true;
         }
+        // Size of every match in the files we read, counting shared context once.
+        for (let j = Math.max(start, countedTo); j < end; j++) rawChars += clipLine(lines[j] ?? "").length + 1;
+        countedTo = end;
       }
 
       if (results.length >= options.maxResults) break;
     }
 
+    noteCommandOutput(rawChars);
     if (results.length === 0) return options.emptyMessage;
     const joined = results.slice(0, options.maxResults).join("\n\n---\n\n");
     return options.raw ? joined : untrusted(joined);
@@ -256,11 +273,11 @@ export function createServer(session: Session): Server {
     const moduleName = isWebTool(toolName) ? "web" : (getExtensionToolModule(toolName) ?? "core");
     let baselineChars = 0;
     const addBaseline = (chars: number) => {
-      if (Number.isFinite(chars) && chars > 0) baselineChars += chars;
+      baselineChars += chars;
     };
 
     try {
-      const result = await executeTool(toolName, args, addBaseline);
+      const result = await trackRawOutput(addBaseline, () => executeTool(toolName, args));
       const outputChars = measureResultChars(result);
       const isError = Boolean(result && typeof result === "object" && (result as { isError?: unknown }).isError);
       recordToolUsage({
@@ -286,8 +303,7 @@ export function createServer(session: Session): Server {
 
   async function executeTool(
     toolName: string,
-    args: Record<string, unknown>,
-    addBaseline: (chars: number) => void
+    args: Record<string, unknown>
   ) {
 
     // Capability guard, block disabled tiers before doing any work.
@@ -357,6 +373,7 @@ export function createServer(session: Session): Server {
         dot: false,
       });
 
+      noteCommandOutput(files.join("\n").length);
       const inDepth = files.filter((f) => f.split(/[\\/]/).length <= depth).sort();
       const trimmed = inDepth.slice(0, 300).join("\n");
       const more = inDepth.length > 300
@@ -369,24 +386,34 @@ export function createServer(session: Session): Server {
     // ── run_command ───────────────────────────────────────────────────────────
     if (toolName === "run_command") {
       const root = resolveRoot(args);
+      const ref = String(args.output ?? "").trim();
+      if (ref) {
+        return { content: [{ type: "text", text: untrusted(outputs.read(ref, MAX_OUTPUT_CHARS)) }] };
+      }
       const command = String(args.command ?? "").trim();
       if (!command) throw new Error("command is required.");
+      const maxChars = clamp(args.maxChars, DEFAULT_OUTPUT_CHARS, MAX_OUTPUT_CHARS, 500);
+      const reply = (raw: string) => {
+        noteCommandOutput(raw.length);
+        const clean = cleanOutput(raw).trim() || "(no output)";
+        const body = clean.length > maxChars ? trimOutput(clean, maxChars, outputs.add(clean)) : clean;
+        return { content: [{ type: "text", text: untrusted(`$ ${command}\n\n${body}`) }] };
+      };
 
       const cwdArg = String(args.cwd ?? "").trim();
       const cwd = cwdArg && cwdArg !== "." ? safePath(root, cwdArg) : root;
       const timeout = clamp(args.timeoutMs, 60_000, 120_000, 1);
 
       try {
-        const { stdout, stderr } = await exec(command, {
+        const { stdout, stderr } = await runShell(command, {
           cwd,
           timeout,
           maxBuffer: 1024 * 1024,
           shell: RUN_SHELL,
         });
-        const body = `${stdout ?? ""}${stderr ? `\n[stderr]\n${stderr}` : ""}`.trim() || "(no output)";
-        return { content: [{ type: "text", text: untrusted(`$ ${command}\n\n${clip(body, 30_000)}`) }] };
+        return reply(`${stdout}${stderr ? `\n[stderr]\n${stderr}` : ""}`.trim());
       } catch (error: unknown) {
-        return { content: [{ type: "text", text: untrusted(`$ ${command}\n\n${clip(execErrorText(error), 30_000)}`) }] };
+        return reply(execErrorText(error));
       }
     }
 
@@ -421,6 +448,7 @@ export function createServer(session: Session): Server {
         dot: false,
       });
 
+      noteCommandOutput(files.join("\n").length);
       const shown = files.slice(0, limit).sort();
       const header =
         files.length > limit
@@ -465,6 +493,8 @@ export function createServer(session: Session): Server {
       });
 
       const results: string[] = [];
+      let rawChars = 0;
+      const done = () => results.length >= maxResults && rawChars >= SHELL_OUTPUT_LIMIT;
       for (const file of files) {
         const rel = path.relative(root, file);
         if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
@@ -476,12 +506,15 @@ export function createServer(session: Session): Server {
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i] ?? "";
           if (re.test(line)) {
-            results.push(`${rel}:${i + 1}: ${line.trim().slice(0, 200)}`);
-            if (results.length >= maxResults) break;
+            const hit = `${rel}:${i + 1}: ${line.trim().slice(0, 200)}`;
+            if (results.length < maxResults) results.push(hit);
+            rawChars += hit.length + 1;
+            if (done()) break;
           }
         }
-        if (results.length >= maxResults) break;
+        if (done()) break;
       }
+      noteCommandOutput(rawChars);
 
       return {
         content: [
@@ -500,6 +533,7 @@ export function createServer(session: Session): Server {
       const root = resolveRoot(args);
       const { dir, label } = resolveModuleDir(root, args.module);
       const pkg = await readPackageJson(root, dir);
+      noteRawOutput((await stat(path.join(dir, "package.json"))).size);
 
       return {
         content: [
@@ -533,7 +567,7 @@ export function createServer(session: Session): Server {
       const filePath = safePath(root, inputPath);
       const raw = await readFile(filePath, "utf8");
       if (raw.length > 500_000) throw new Error("File too large.");
-      addBaseline(raw.length);
+      noteRawOutput(raw.length);
 
       const lines = raw.split(/\r?\n/);
       if (startLine > lines.length) {
@@ -578,7 +612,7 @@ export function createServer(session: Session): Server {
           parts.push(`File: ${inputPath}\n[TOO LARGE TO READ]`);
           continue;
         }
-        addBaseline(raw.length);
+        noteRawOutput(raw.length);
 
         const lines = raw.split(/\r?\n/);
         const limited = lines.slice(0, maxLinesEach).join("\n");
@@ -631,16 +665,19 @@ export function createServer(session: Session): Server {
       const filePath = safePath(root, inputPath);
       const raw = await readFile(filePath, "utf8");
       if (raw.length > 500_000) throw new Error("File too large.");
-      addBaseline(raw.length);
+      noteRawOutput(raw.length);
 
       const lines = raw.split(/\r?\n/);
       const limited = lines.slice(0, maxLines).join("\n");
+      const more = lines.length > maxLines
+        ? `\n... (${lines.length - maxLines} more lines, use read_file_range to read further)`
+        : "";
 
       return {
         content: [
           {
             type: "text",
-            text: untrusted(`File: ${inputPath}\nLines: 1-${Math.min(maxLines, lines.length)}\n\n${limited}`),
+            text: untrusted(`File: ${inputPath}\nLines: 1-${Math.min(maxLines, lines.length)} of ${lines.length}\n\n${limited}${more}`),
           },
         ],
       };
@@ -682,9 +719,10 @@ export function createServer(session: Session): Server {
     // ── find_references ───────────────────────────────────────────────────────
     if (toolName === "find_references") {
       const root = resolveRoot(args);
-      const symbol = String(args.symbol ?? "");
+      const symbol = String(args.symbol ?? "").trim();
       const text = await searchFiles(root, {
-        query: symbol,
+        query: symbol && symbolPattern(symbol),
+        regex: true,
         patterns: [`**/*.{${CODE_EXTS}}`],
         maxResults: 15,
         contextLines: 3,
@@ -697,9 +735,9 @@ export function createServer(session: Session): Server {
     // ── find_exports ──────────────────────────────────────────────────────────
     if (toolName === "find_exports") {
       const root = resolveRoot(args);
-      const name = String(args.name ?? "");
+      const name = String(args.name ?? "").trim();
       const text = await searchFiles(root, {
-        query: `export.*${name}`,
+        query: name && exportPattern(name),
         regex: true,
         patterns: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
         maxResults: 10,
@@ -745,6 +783,7 @@ export function createServer(session: Session): Server {
       for (const file of filtered.sort()) {
         const relativePath = path.relative(root, file);
         const raw = await readFile(file, "utf8");
+        noteRawOutput(raw.length);
         const lines = raw.split(/\r?\n/);
         const limited = lines.slice(0, maxLinesEach).join("\n");
         const truncated = lines.length > maxLinesEach
@@ -764,6 +803,7 @@ export function createServer(session: Session): Server {
       const text = await searchFiles(root, {
         query: String(args.query ?? ""),
         patterns: [".claude/audits/**/*.md"],
+        hidden: true,
         maxResults: 10,
         contextLines: 4,
         matchAll: true,
@@ -827,7 +867,9 @@ export function createServer(session: Session): Server {
         if (!safe) {
           return { content: [{ type: "text", text: `Path "${requestedPath}" is outside the repo root.` }], isError: true };
         }
-        const inCurated = CURATED_DIRS.some((d) => requestedPath.startsWith(d));
+        // Check the resolved path: "docs/adr/../../x" starts with a curated folder but leaves it.
+        const relative = path.relative(root, safe).replace(/\\/g, "/");
+        const inCurated = CURATED_DIRS.some((d) => relative.startsWith(`${d}/`));
         if (!inCurated) {
           return {
             content: [{ type: "text", text: `Path "${requestedPath}" is not in a curated docs directory (${CURATED_DIRS.join(", ")}).` }],
@@ -838,7 +880,7 @@ export function createServer(session: Session): Server {
           return { content: [{ type: "text", text: `Document not found: ${requestedPath}` }], isError: true };
         }
         const raw = await readFile(safe, "utf8");
-        addBaseline(raw.length);
+        noteRawOutput(raw.length);
         const title = extractTitle(raw, requestedPath);
         const docType = classifyType(requestedPath);
         const keyRules = extractKeyRules(raw);
@@ -869,6 +911,7 @@ export function createServer(session: Session): Server {
         if (totalSize > 14_000) break;
         const relPath = path.relative(root, absPath).replace(/\\/g, "/");
         const raw = await readFile(absPath, "utf8");
+        noteRawOutput(raw.length);
         const title = extractTitle(raw, relPath);
         const docType = classifyType(relPath);
         const summary = extractSummary(raw);
@@ -906,6 +949,7 @@ export function createServer(session: Session): Server {
           try {
             const raw = await readFile(candidate, "utf8");
             const parsed = JSON.parse(raw);
+            noteRawOutput(raw.length);
             if (!parsed.source) parsed.source = "manifest";
             const output = cap(JSON.stringify(redact(parsed)));
             return { content: [{ type: "text", text: output }] };
@@ -922,7 +966,9 @@ export function createServer(session: Session): Server {
       const pkgPath = path.join(root, "package.json");
       if (await fileExists(pkgPath)) {
         try {
-          const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+          const pkgRaw = await readFile(pkgPath, "utf8");
+          noteRawOutput(pkgRaw.length);
+          const pkg = JSON.parse(pkgRaw);
           manifest.name = pkg.name || path.basename(root);
           manifest.version = pkg.version;
           manifest.description = pkg.description;
@@ -1062,6 +1108,7 @@ export function createServer(session: Session): Server {
         const filePath = path.join(root, candidate);
         if (await fileExists(filePath)) {
           const raw = await readFile(filePath, "utf8");
+          noteRawOutput(raw.length);
           const lines = raw.split(/\r?\n/);
           const limited = lines.slice(0, maxLinesEach).join("\n");
           const truncated = lines.length > maxLinesEach ? `\n... (${lines.length - maxLinesEach} more lines)` : "";
@@ -1079,6 +1126,7 @@ export function createServer(session: Session): Server {
         for (const file of noteFiles.slice(0, 5)) {
           const relativePath = path.relative(root, file);
           const raw = await readFile(file, "utf8");
+          noteRawOutput(raw.length);
           const lines = raw.split(/\r?\n/);
           const limited = lines.slice(0, maxLinesEach).join("\n");
           parts.push(`File: ${relativePath}\n\n${limited}`);
@@ -1126,7 +1174,10 @@ export function createServer(session: Session): Server {
       const commits = clamp(args.commits, 3, 10, 1);
 
       const output = await runCommand(`git log --oneline -n ${commits} --name-only`, root);
-      const diffOutput = await runCommand(`git diff HEAD~${commits} HEAD --stat`, root);
+      // Fewer commits than asked for: compare with the empty tree to cover the whole history.
+      const base = (await runCommand(`git rev-parse --verify --quiet HEAD~${commits}`, root)).trim();
+      const from = /^[0-9a-f]{40,64}$/.test(base) ? base : EMPTY_TREE;
+      const diffOutput = await runCommand(`git diff ${from} HEAD --stat`, root);
 
       return {
         content: [
@@ -1149,12 +1200,7 @@ export function createServer(session: Session): Server {
         if (!(await fileExists(filePath))) continue;
 
         const raw = await readFile(filePath, "utf8");
-        const lines = raw.split(/\r?\n/);
-        const keys = lines
-          .filter((l) => l.trim() && !l.startsWith("#"))
-          .map((l) => l.split("=")[0]?.trim() ?? l);
-
-        parts.push(`${envFile}:\n${keys.join("\n")}`);
+        parts.push(`${envFile}:\n${envKeys(raw).join("\n")}`);
       }
 
       if (parts.length === 0) {
@@ -1246,7 +1292,7 @@ export function createServer(session: Session): Server {
       const pkg = await readPackageJson(root, dir);
       const scripts = pkg.scripts ?? {};
 
-      if (!scripts[scriptName]) {
+      if (!Object.hasOwn(scripts, scriptName)) {
         const available = Object.keys(scripts).join(", ");
         return {
           content: [
@@ -1313,7 +1359,8 @@ export function createServer(session: Session): Server {
         };
       }
 
-      const updated = raw.replace(oldStr, newStr);
+      // A function replacement keeps "$&", "$$" and similar in newStr literal.
+      const updated = raw.replace(oldStr, () => newStr);
       await writeFile(filePath, updated, "utf8");
       invalidateGlobCache();
 

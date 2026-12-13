@@ -2,6 +2,15 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.5.0 - 2026-12-13
+
+### Changed
+- Ships `dev-context-mcp` 4.2.0. Savings on the **Token Usage** dashboard are now recorded for every tool that trims output, not only file reads, and `run_command` trims long output by default. See `tools/dev-context-mcp/CHANGELOG.md`.
+- Rebuilt the Claude Code plugin (1.3.0) from `dev-context-mcp` 4.2.0.
+
+### Fixed
+- Security and correctness fixes in `dev-context-mcp`: `get_env_vars` and `run_select` no longer expose secret values, `fetch_url` blocks more forms of private address in hardened HTTP mode, and `edit_file` writes `$` sequences literally.
+
 ## 1.4.0 - 2026-12-08
 
 ### Added

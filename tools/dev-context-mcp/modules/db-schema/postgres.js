@@ -69,7 +69,7 @@ export function connectPostgres(config) {
 
   /**
    * @param {string} sql
-   * @param {{ params?: unknown[], maxRows?: number, timeoutMs?: number }} [opts]
+   * @param {{ params?: unknown[], maxRows?: number, timeoutMs?: number, origins?: boolean }} [opts]
    */
   async function runReadOnly(sql, opts = {}) {
     const maxRows = opts.maxRows ?? config.maxRows;
@@ -88,9 +88,26 @@ export function connectPostgres(config) {
         cursor.read(maxRows + 1, (err, rows, result) => (err ? reject(err) : resolve({ rows, result })));
       });
       await new Promise((resolve) => cursor.close(() => resolve(undefined)));
-      const columns = (got.result && got.result.fields ? got.result.fields : []).map((/** @type {{ name: string }} */ f) => f.name);
+      /** @type {{ name: string, tableID: number, columnID: number }[]} */
+      const fields = got.result?.fields ?? [];
+      const columns = fields.map((f) => f.name);
+      /** @type {(string | null)[] | undefined} */
+      let origins;
+      if (opts.origins) {
+        const tables = [...new Set(fields.map((f) => f.tableID).filter(Boolean))];
+        const real = new Map();
+        if (tables.length) {
+          const q = await client.query({
+            text: "SELECT attrelid::int8::text, attnum::int, attname::text FROM pg_catalog.pg_attribute WHERE attrelid::int8 = ANY($1::int8[])",
+            values: [tables],
+            rowMode: "array",
+          });
+          for (const [rel, num, name] of q.rows) real.set(`${rel}.${num}`, name);
+        }
+        origins = fields.map((f) => real.get(`${f.tableID}.${f.columnID}`) ?? null);
+      }
       const truncated = got.rows.length > maxRows;
-      return { columns, rows: truncated ? got.rows.slice(0, maxRows) : got.rows, truncated };
+      return { columns, rows: truncated ? got.rows.slice(0, maxRows) : got.rows, truncated, origins };
     } finally {
       try {
         await client.query("ROLLBACK");

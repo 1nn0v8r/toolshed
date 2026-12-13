@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
 import { EXCLUDES } from "./util.js";
+import { noteCommandOutput } from "../modules/index.js";
 
 // ─── ripgrep binary resolution ─────────────────────────────────────────────
 
@@ -91,12 +92,15 @@ export interface RgQuery {
   fixed: boolean;
   ignoreCase: boolean;
   includeGlobs: string[];
+  /** Also search dot-directories such as .claude, which rg skips by default. */
+  hidden?: boolean;
 }
 
 // Absolute paths of files containing at least one match, or null if rg is
 // unavailable / errored (caller should fall back to globbing).
 export async function rgFilesWithMatches(root: string, q: RgQuery): Promise<string[] | null> {
   const args = ["--files-with-matches", "--no-ignore", "--no-messages"];
+  if (q.hidden) args.push("--hidden");
   if (q.fixed) args.push("--fixed-strings");
   if (q.ignoreCase) args.push("--ignore-case");
   args.push(...globArgs(q.includeGlobs));
@@ -130,14 +134,18 @@ export async function rgGrep(
   if (out === null) return null;
 
   const results: RgMatch[] = [];
+  let rawChars = 0;
   for (const line of out.split(/\r?\n/)) {
     if (!line) continue;
+    // Cap each line like the tool output does, so only dropped matches count as trimmed.
+    rawChars += Math.min(line.length, 200) + 1;
+    if (results.length >= q.maxResults) continue;
     // relative paths under cwd have no drive-letter colon, so the first two
     // colons delimit path:line:text reliably.
     const m = line.match(/^(.+?):(\d+):(.*)$/);
     if (m) results.push({ rel: m[1]!.replace(/^\.[\\/]/, ""), line: Number(m[2]), text: m[3]! });
-    if (results.length >= q.maxResults) break;
   }
+  noteCommandOutput(rawChars);
   return results;
 }
 

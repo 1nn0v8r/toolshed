@@ -656,7 +656,7 @@
           </svg>
         </div>
         <span class="brand-name">toolshed</span>
-        <span class="brand-ver" id="brand-ver">v4.1</span>
+        <span class="brand-ver" id="brand-ver">v4.2</span>
       </div>
 
       <nav class="side-nav">
@@ -1131,7 +1131,7 @@
     function render() {
       const { install, modules, clients, mcpEntry, mcpVersion, inContainer, mcpHttpUrl } = state;
 
-      const verLabel = mcpVersion ? `v${mcpVersion}` : "v4.1";
+      const verLabel = mcpVersion ? `v${mcpVersion}` : "v4.2";
       document.getElementById("brand-ver").textContent = verLabel;
       document.getElementById("stat-mcp-ver").textContent = `dev-context-mcp ${verLabel}`;
 

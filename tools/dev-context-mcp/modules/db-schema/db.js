@@ -5,7 +5,7 @@ import { connectPostgres } from "./postgres.js";
  * @typedef {{
  *   kind: "postgres" | "mysql",
  *   schema: string,
- *   runReadOnly: (sql: string, opts?: { params?: unknown[], maxRows?: number, timeoutMs?: number }) => Promise<{ columns: string[], rows: unknown[][], truncated: boolean }>,
+ *   runReadOnly: (sql: string, opts?: { params?: unknown[], maxRows?: number, timeoutMs?: number, origins?: boolean }) => Promise<{ columns: string[], rows: unknown[][], truncated: boolean, origins?: (string | null)[] }>,
  *   quoteIdent: (name: string) => string,
  *   listTables: () => Promise<{ name: string, kind: string, estRows: number | null, comment: string | null }[]>,
  *   foreignKeys: () => Promise<import("./format.js").ForeignKey[]>,

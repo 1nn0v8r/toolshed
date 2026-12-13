@@ -55,7 +55,7 @@ const coreTools: Tool[] = [
     description:
       "Run an arbitrary shell command from the active repo root (escape hatch for anything the specialized tools don't cover). " +
       "Shell: /bin/sh on macOS/Linux; Git Bash on Windows when installed, else cmd.exe (override with MCP_SHELL). " +
-      "Captures stdout+stderr, 60s default timeout. Prefer a specialized tool when one fits (get_git_status, run_script, get_typecheck_errors, search_code, grep ...), they return cleaner, structured output.",
+      "Captures stdout+stderr, 60s default timeout. Long output is trimmed to the start, end and error lines; read the hidden lines with `output` instead of running the command again. Prefer a specialized tool when one fits (get_git_status, run_script, get_typecheck_errors, search_code, grep ...), they return cleaner, structured output.",
     inputSchema: {
       type: "object",
       properties: {
@@ -66,8 +66,13 @@ const coreTools: Tool[] = [
           description: "Optional subdirectory (relative to repo root) to run in. Defaults to the repo root.",
         },
         timeoutMs: { type: "number", description: "Timeout in milliseconds. Default 60000, max 120000." },
+        maxChars: { type: "number", description: "Max characters to return. Default 8000, max 30000." },
+        output: {
+          type: "string",
+          description: "Read lines of an earlier trimmed output instead of running anything, e.g. \"3:40-239\" (as given in the trim note).",
+        },
       },
-      required: ["command"],
+      required: [],
     },
   },
   {

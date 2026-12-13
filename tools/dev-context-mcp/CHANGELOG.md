@@ -2,10 +2,33 @@
 
 All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 4.2.0 - 2026-12-13
 
 ### Added
 - Local token usage and savings ledger (`~/.toolshed/usage.jsonl`, opt-out via `TOOLSHED_TRACK_USAGE=0`) recording `tokensSpent`, `baselineTokens`, `tokensSaved`, and latency for every tool call (#93).
+- `run_command` options `maxChars` and `output`.
+- End-to-end tests that check every tool for exact results, with and without ripgrep and in hardened HTTP mode.
+
+### Changed
+- `run_command` returns at most 8,000 characters by default (was 30,000), keeping the start, the end and error lines, and merging runs of near-identical lines. Use `maxChars` for more, or `output` to read hidden lines of one of the last 10 outputs without running the command again. Short output is unchanged.
+- Savings for search, git, test and shell tools count at most 30,000 characters per call, the point where assistants cut shell output themselves. `grep` previously claimed every match in the repo.
+
+### Fixed
+- `run_select` masks secret-looking columns. They were only masked in `sample_rows`. Renamed, computed, nested, whole-row and JSON forms are covered.
+- `grep` records savings without ripgrep too.
+- The usage ledger now records savings for every tool that trims output (shell, scripts, git, search, typecheck, tests, tree, web), not only file reads. It counts only text the tool actually held, so `trim_diagnostics` and stripped HTML markup are not credited.
+- `search_audits` now searches `.claude/audits` when ripgrep is installed. Hidden folders were skipped, so it always returned no matches.
+- `find_todos` and the code search tools cap long lines at 300 characters around the match, so minified files no longer flood the output.
+- `edit_file` writes `$$`, `$&`, `$1` and similar literally. They were expanded as replacement patterns, silently corrupting the file.
+- `get_env_vars` no longer prints the inner lines of multi-line values such as private keys, and handles `export` and indented comments.
+- `fetch_url` and the browser tools refuse private addresses written as IPv4-mapped, NAT64 or 6to4 IPv6 in hardened HTTP mode.
+- `check_diagnostics` reports a failed or timed-out command with its last output instead of "clean". Its time limit is now 120 seconds (was 30).
+- Commands that time out are stopped together with every process they started.
+- `find_exports` returns only files that export the exact name, and `find_references` matches whole identifiers.
+- `get_recent_changes` works when the repo has fewer commits than requested.
+- `get_architecture_docs` rejects paths that leave the docs folders through `..`.
+- `web_search` says when DuckDuckGo blocks the request instead of reporting no results.
+- `read_doc` says when it cut the document short, and `run_script` rejects names that are not scripts.
 
 ## 4.1.0 - 2026-12-01
 

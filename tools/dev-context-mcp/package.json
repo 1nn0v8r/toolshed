@@ -1,6 +1,6 @@
 {
   "name": "dev-context-mcp",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "type": "module",
   "description": "Unified repo-scoped MCP server for AI coding assistants: token-capped search, reads and edits, git history/blame, diagnostics trimming, test failure reporting, optional read-only DB schema inspection, shell, and web tools. Runs over stdio or hardened HTTP.",
   "main": "dist/server.js",

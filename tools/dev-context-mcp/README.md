@@ -233,7 +233,7 @@ Control modules with `MCP_MODULES=core,git-history,diagnostics,test-report` (or 
 | `get_typecheck_errors` | Output of `typecheck`, else `build`, else `tsc --noEmit`. |
 | `get_test_failures` | Output of `npm test`. |
 | `run_script` | Runs a script defined in `package.json` (refuses unknown names). |
-| `run_command` | Any shell command (escape hatch). |
+| `run_command` | Any shell command (escape hatch). Returns up to 8,000 characters by default: start, end and error lines. `maxChars` raises that to 30,000; `output: "3:40-239"` reads hidden lines of a recent output without re-running. |
 
 ### Write
 

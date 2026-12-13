@@ -2,6 +2,7 @@
 import { assertReadOnlySql, GuardError } from "./guard.js";
 import { formatResult, formatTable, formatTableDescription, formatRelationships } from "./format.js";
 import { isSecretColumn, REDACTED, redactSecrets } from "./redact.js";
+import { secretMask } from "./mask.js";
 import { HARD_MAX_ROWS } from "./config.js";
 
 /** @typedef {{ config: import("./config.js").Config, getDb: () => import("./db.js").Database }} Context */
@@ -118,7 +119,7 @@ export const TOOLS = [
   },
   {
     name: "run_select",
-    description: `Run one read-only query (SELECT, WITH, SHOW, EXPLAIN without ANALYZE). Rejected if it contains write keywords; always executed in a read-only transaction with a timeout. Rows are capped (default from DB_MAX_ROWS, hard max ${HARD_MAX_ROWS}).`,
+    description: `Run one read-only query (SELECT, WITH, SHOW, EXPLAIN without ANALYZE). Rejected if it contains write keywords; always executed in a read-only transaction with a timeout. Rows are capped (default from DB_MAX_ROWS, hard max ${HARD_MAX_ROWS}). Values of secret-looking columns are masked, also when renamed.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -132,8 +133,10 @@ export const TOOLS = [
       const db = ctx.getDb();
       const sql = assertReadOnlySql(args.sql, db.kind);
       const maxRows = clampInt(args.maxRows, ctx.config.maxRows, 1, HARD_MAX_ROWS);
-      const res = await db.runReadOnly(sql, { maxRows });
-      return formatResult(res, { maxRows });
+      const res = await db.runReadOnly(sql, { maxRows, origins: true });
+      const { mask, masked } = secretMask(res, sql, db.kind);
+      const text = formatResult(res, { maxRows, mask });
+      return masked.length ? `${text}\n(masked as secret-looking: ${masked.join(", ")})` : text;
     },
   },
   {

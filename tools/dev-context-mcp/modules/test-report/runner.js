@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { parseByFormat } from "./parsers.js";
 import { clipEnd, isInside, tailLines } from "./util.js";
+import { noteCommandOutput } from "../raw-output.js";
 
 /** @typedef {import("./parsers.js").Report} Report */
 /**
@@ -226,6 +227,17 @@ export function execCapture(cmd, args, o) {
  */
 
 /**
+ * Size of the readable content in a junit report: test names plus failure text.
+ * XML markup is left out because a normal console run would not print it.
+ * @param {string} xml
+ */
+export function junitTextChars(xml) {
+  let chars = xml.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().length;
+  for (const m of xml.matchAll(/<testcase\b[^>]*?\sname="([^"]*)"/g)) chars += m[1].length + 1;
+  return chars;
+}
+
+/**
  * Run tests and parse the machine-readable report.
  * @param {{root: string, dir: string, runner: string, filter?: string, files?: string[], timeoutMs: number}} o
  * @returns {Promise<RunOutcome>}
@@ -263,6 +275,7 @@ export async function runTests(o) {
       const i = res.stdout.search(/^\{\s*\n\s*"stats"/m);
       if (i >= 0) text = res.stdout.slice(i);
     }
+    noteCommandOutput(Math.max(combined.length, inv.format === "junit" && text ? junitTextChars(text) : 0));
     if (text === undefined || !text.trim()) {
       return crash(`The runner exited with code ${res.code} before producing a report. Showing the last output.`);
     }

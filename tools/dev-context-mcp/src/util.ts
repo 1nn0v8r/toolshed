@@ -54,6 +54,75 @@ export function clip(text: string, max: number): string {
   return `${text.slice(0, headLen)}\n\n[... ${omitted} chars omitted ...]\n\n${text.slice(-tailLen)}`;
 }
 
+// Cap one source line (minified bundles can hold 25k+ chars on a line), keeping
+// the text around `focus` so a match stays visible.
+export function clipLine(line: string, focus = 0, max = 300): string {
+  if (line.length <= max) return line;
+  const start = Math.min(Math.max(0, focus - Math.floor(max / 3)), line.length - max);
+  const end = start + max;
+  return `${start > 0 ? "..." : ""}${line.slice(start, end)}${end < line.length ? "..." : ""}`;
+}
+
+// Variable names in a .env file. Values, including the inner lines of multi-line
+// values such as private keys, must never be returned.
+export function envKeys(raw: string): string[] {
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const keys: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i]!.match(/^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=\s*(.*)$/);
+    if (!m) continue;
+    keys.push(m[1]!);
+    const value = m[2]!;
+    const quote = value[0];
+    let end = i;
+    if (quote === '"' || quote === "'" || quote === "`") {
+      const closes = (text: string) => {
+        for (let j = 0; j < text.length; j++) {
+          if (text[j] === "\\" && quote === '"') j++;
+          else if (text[j] === quote) return true;
+        }
+        return false;
+      };
+      if (!closes(value.slice(1))) {
+        const at = lines.findIndex((l, n) => n > i && closes(l));
+        if (at > 0) end = at;
+      }
+    }
+    // Key material pasted without quotes, or with an unclosed quote.
+    if (end === i && value.includes("-----BEGIN") && !value.includes("-----END")) {
+      const at = lines.findIndex((l, n) => n > i && l.includes("-----END"));
+      end = at > 0 ? at : lines.length;
+    }
+    i = end;
+  }
+  return keys;
+}
+
+// Regex source matching `name` as a whole identifier, so "clamp" does not match
+// "clampInt". Avoids lookaround because ripgrep's regex engine has none.
+export function symbolPattern(name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const before = /^[\w$]/.test(name) ? "(?:^|[^\\w$])" : "";
+  const after = /[\w$]$/.test(name) ? "(?:$|[^\\w$])" : "";
+  return `${before}${escaped}${after}`;
+}
+
+// Lines that export `name` (ES modules and CommonJS), not lines that only use it.
+export function exportPattern(name: string): string {
+  const sym = symbolPattern(name);
+  const decl = "(?:default\\s+)?(?:declare\\s+)?(?:abstract\\s+)?(?:async\\s+)?(?:function\\s*\\*?|class|const\\s+enum|const|let|var|type|interface|enum|namespace)";
+  return [
+    `^\\s*export\\s+${decl}\\s*${sym}`,
+    `^\\s*export\\s+(?:const|let|var)\\s*[{\\[][^=]*${sym}`,
+    `^\\s*export\\s+(?:type\\s*)?\\{[^}]*${sym}`,
+    `^\\s*export\\s+\\*\\s+as\\s*${sym}`,
+    `^\\s*export\\s+default\\s*${sym}`,
+    `(?:^|[^\\w$])exports\\.${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=`,
+    `(?:^|[^\\w$])module\\.exports\\s*=\\s*\\{[^}]*${sym}`,
+    `(?:^|[^\\w$])module\\.exports\\s*=\\s*${sym}`,
+  ].join("|");
+}
+
 // Format a failed child_process.exec error without repeating stderr. Node's
 // error.message is "Command failed: <cmd>\n<stderr>", so appending stderr and
 // the full message would print stderr twice.

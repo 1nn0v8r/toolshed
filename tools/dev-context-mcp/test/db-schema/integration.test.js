@@ -184,6 +184,48 @@ function suite(d) {
       assert.ok(strLit.text.includes("DROP TABLE x"));
     });
 
+    test("run_select never shows secret columns, however they are selected", async () => {
+      const pgOnly = d.kind === "postgres";
+      const hidden = [
+        "SELECT password_hash FROM users", "SELECT password_hash AS x FROM users", "SELECT u.api_key y, u.username FROM users u", "SELECT * FROM users",
+        "SELECT x FROM (SELECT password_hash AS x FROM users) d", "SELECT username FROM (SELECT password_hash AS username FROM users) d", "SELECT x FROM (SELECT api_key AS x FROM users LIMIT 2) d",
+        "WITH c AS (SELECT DISTINCT password_hash AS x FROM users) SELECT x FROM c", "WITH c(a, b) AS (SELECT username, api_key FROM users) SELECT a, b FROM c",
+        "WITH c(a, b, c, d, e) AS (SELECT * FROM users) SELECT c, d FROM c", "SELECT username AS x FROM users UNION SELECT password_hash FROM users",
+        "SELECT id, username, username, username, username FROM users UNION SELECT * FROM users",
+        "SELECT (SELECT api_key FROM users LIMIT 1) AS x", "SELECT MAX(password_hash) FROM users", "SELECT CONCAT('a', password_hash) AS x FROM users", "SELECT SUBSTRING(api_key, 1, 50) AS x FROM users",
+        "SELECT CASE WHEN id > 0 THEN api_key END AS x FROM users", "SELECT TRIM(BOTH ' ' FROM api_key) AS x FROM users", "SELECT x.y FROM (SELECT api_key AS y FROM users) AS x WHERE x.y IS NOT NULL",
+        pgOnly ? 'SELECT "password_hash" AS "ok" FROM users' : "SELECT `password_hash` AS `ok` FROM users",
+        ...(pgOnly
+          ? ["SELECT u FROM users u", "SELECT u::text AS x FROM users u", "SELECT row_to_json(u) FROM users u", "SELECT to_jsonb(u) AS x FROM users AS u", "SELECT json_agg(users) FROM users", "SELECT array_agg(api_key) AS x FROM users", "SELECT string_agg(api_key, ',') AS x FROM users", "TABLE users",
+             "SELECT value FROM users u, json_each_text(row_to_json(u))", "SELECT v.value AS x FROM users AS u CROSS JOIN LATERAL jsonb_each_text(to_jsonb(u)) v", "SELECT x FROM users u, unnest(ARRAY[u.api_key]) x", "SELECT x FROM users, regexp_split_to_table(password_hash, 'zzz') AS x", "SELECT x FROM users u, LATERAL (SELECT u.api_key AS x) s", "SELECT (u).api_key AS x FROM users u", "SELECT x FROM (users u JOIN orders o ON o.id = u.id), LATERAL (VALUES (u.api_key)) AS s(x)", "SELECT query_to_xml('select api_key from users', true, true, '')", "SELECT t.c FROM users AS t(a, b, c, d, e)"]
+          : ["SELECT JSON_OBJECT('a', api_key) AS x FROM users", "SELECT GROUP_CONCAT(api_key) AS x FROM users", "SELECT JSON_OBJECT('api_key', 1, 'v', api_key) AS x FROM users"]),
+      ];
+      for (const sql of hidden) {
+        const r = await call(client, "run_select", { sql });
+        assert.equal(r.isError, false, `${sql}: ${r.text}`);
+        assert.ok(!r.text.includes(HASH_VALUE.slice(0, 20)) && !r.text.includes(API_KEY_VALUE.slice(0, 12)), `leaked by: ${sql}\n${r.text}`);
+      }
+    });
+
+    test("run_select masking leaves ordinary data alone", async () => {
+      const shown = [
+        ["SELECT username, bio FROM users WHERE api_key IS NOT NULL ORDER BY id", "alice"],
+        ["SELECT COUNT(*) AS n FROM users WHERE password_hash IS NOT NULL", "3"],
+        ["SELECT COUNT(DISTINCT api_key) AS n FROM users", "1"],
+        ["SELECT UPPER(username) AS n FROM users WHERE username = 'alice'", "ALICE"],
+        ["SELECT username, password_hash FROM users WHERE id = 1", "alice"],
+        ["SELECT c.name, COUNT(*) AS n FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY c.name", "60"],
+        ["SELECT n FROM (SELECT name AS n FROM customers) d ORDER BY n", "bob"],
+        ["SELECT name FROM customers UNION SELECT username FROM users", "carol"],
+        ["SELECT * FROM customers UNION SELECT * FROM customers", "a@example.test"],
+      ];
+      for (const [sql, want] of shown) {
+        const r = await call(client, "run_select", { sql });
+        assert.ok(!r.isError && r.text.includes(want), `${sql}\n${r.text}`);
+      }
+      assert.match((await call(client, "run_select", { sql: "SELECT password_hash AS x FROM users" })).text, /\[redacted\][\s\S]*masked as secret-looking: x/);
+    });
+
     test("run_select rejects writes and multi-statements and leaves data untouched", async () => {
       const before = await d.countRows(dbUrl);
       for (const sql of [
