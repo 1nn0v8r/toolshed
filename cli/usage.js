@@ -22,9 +22,9 @@ export function getUsageFilePath(overridePath) {
 export function getMcpPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(MCP_DIR, "package.json"), "utf8"));
-    return typeof pkg.version === "string" ? pkg.version : "4.1.0";
+    return typeof pkg.version === "string" ? pkg.version : "4.2.0";
   } catch {
-    return "4.1.0";
+    return "4.2.0";
   }
 }
 

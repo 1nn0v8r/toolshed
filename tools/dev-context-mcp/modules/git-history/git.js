@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
+import { noteCommandOutput } from "../raw-output.js";
 
 const MAX_BUFFER = 64 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
@@ -48,7 +49,8 @@ export function git(cwd, args) {
     "-c", "color.ui=never",
     ...args,
   ];
-  return new Promise((resolve, reject) => {
+  /** @type {Promise<string>} */
+  const run = new Promise((resolve, reject) => {
     execFile(
       "git",
       full,
@@ -69,6 +71,10 @@ export function git(cwd, args) {
         reject(new ToolError(msg || "git failed."));
       }
     );
+  });
+  return run.then((stdout) => {
+    noteCommandOutput(stdout.length);
+    return stdout;
   });
 }
 

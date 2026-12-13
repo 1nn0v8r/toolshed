@@ -16,6 +16,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import type { Tool, CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { untrusted, safePathIn } from "./util.js";
 import { confineRoot, type Session } from "./security.js";
+import { noteRawOutput } from "../modules/index.js";
 
 type ToolResult = CallToolResult;
 
@@ -26,22 +27,44 @@ export function isWebTool(name: string): boolean {
 
 // ─── SSRF guard ────────────────────────────────────────────────────────────
 
-function isPrivateIp(ip: string): boolean {
-  if (net.isIP(ip) === 4) {
-    const parts = ip.split(".").map(Number);
-    const a = parts[0] ?? 0;
-    const b = parts[1] ?? 0;
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true; // link-local
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a >= 224) return true; // multicast / reserved
-    return false;
+const blocked = new net.BlockList();
+for (const [ip, bits] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
+  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3],
+] as const) blocked.addSubnet(ip, bits, "ipv4");
+for (const [ip, bits] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8]] as const) {
+  blocked.addSubnet(ip, bits, "ipv6");
+}
+
+// The eight 16-bit groups of an IPv6 address, or null if it cannot be parsed.
+function ipv6Groups(ip: string): number[] | null {
+  let host: string;
+  try {
+    host = new URL(`http://[${ip}]/`).hostname.slice(1, -1); // normalized, all hex
+  } catch {
+    return null;
   }
-  const v = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  if (v === "::1" || v === "::") return true;
-  if (v.startsWith("fc") || v.startsWith("fd")) return true; // unique-local
-  if (v.startsWith("fe80")) return true; // link-local
+  const [head = "", tail] = host.split("::");
+  const parse = (s: string) => (s ? s.split(":").map((g) => parseInt(g, 16)) : []);
+  const left = parse(head);
+  const right = tail === undefined ? [] : parse(tail);
+  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill(0), ...right];
+  return groups.length === 8 ? groups : null;
+}
+
+export function isPrivateIp(address: string): boolean {
+  const ip = address.replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+  if (net.isIP(ip) === 4) return blocked.check(ip, "ipv4");
+  const g = ipv6Groups(ip);
+  if (!g) return true; // unparseable: refuse rather than guess
+  if (blocked.check(ip, "ipv6")) return true;
+
+  // IPv6 forms that carry an IPv4 address reach the same host, so check that too.
+  const v4 = (hi: number, lo: number) => blocked.check(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`, "ipv4");
+  const zeros = (n: number) => g.slice(0, n).every((x) => x === 0);
+  if (zeros(6) || (zeros(5) && g[5] === 0xffff) || (zeros(4) && g[4] === 0xffff && g[5] === 0)) return v4(g[6]!, g[7]!);
+  if (g[0] === 0x64 && g[1] === 0xff9b) return v4(g[6]!, g[7]!); // NAT64
+  if (g[0] === 0x2002) return v4(g[1]!, g[2]!); // 6to4
   return false;
 }
 
@@ -57,7 +80,7 @@ async function assertAllowed(rawUrl: string, session: Session): Promise<URL> {
   }
   if (session.fullPower) return u; // local trust, no private-range block
 
-  const host = u.hostname;
+  const host = u.hostname.replace(/^\[|\]$/g, "");
   if (net.isIP(host)) {
     if (isPrivateIp(host)) throw new Error("Blocked by SSRF guard: private/loopback address.");
   } else {
@@ -139,6 +162,8 @@ async function fetchUrl(args: Record<string, unknown>, session: Session): Promis
 
   const isHtml = /html/i.test(contentType) || /^\s*<(?:!doctype|html)/i.test(body);
   const text = !raw && isHtml ? htmlToText(body) : body;
+  // Count readable text only: crediting stripped markup would let one page swamp the ledger.
+  noteRawOutput(text.length);
   const clipped = text.length > maxChars ? `${text.slice(0, maxChars)}\n... [truncated ${text.length - maxChars} chars]` : text;
 
   const header = `URL: ${res.url || url}\nStatus: ${res.status}\nContent-Type: ${contentType || "unknown"}\n\n`;
@@ -194,6 +219,13 @@ async function duckSearch(query: string, count: number): Promise<SearchHit[]> {
   const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 dev-context-mcp" } });
   if (!res.ok) throw new Error(`DuckDuckGo search failed: ${res.status}`);
   const html = await res.text();
+  // A bot check is served with a success status; it is not an empty result list.
+  if (!/class="result__a"/.test(html) && (res.status === 202 || /anomaly-modal|anomaly\.js|challenge-form/i.test(html))) {
+    throw new Error(
+      "DuckDuckGo blocked this request with a bot check, so no search was made. " +
+        "Set SEARXNG_URL (self-hosted) or TAVILY_API_KEY for a reliable provider."
+    );
+  }
 
   const hits: SearchHit[] = [];
   const linkRe = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
@@ -298,6 +330,7 @@ async function browsePage(args: Record<string, unknown>, session: Session): Prom
     const text: string = selector
       ? await page.locator(selector).first().innerText()
       : await page.evaluate(() => (globalThis as any).document.body.innerText);
+    noteRawOutput(text.length);
     const clipped = text.length > maxChars ? `${text.slice(0, maxChars)}\n... [truncated]` : text;
     return { content: [{ type: "text", text: untrusted(`URL: ${url}\n\n${clipped}`) }] };
   } finally {

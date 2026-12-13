@@ -57,7 +57,7 @@ All tools support **Windows, macOS, and Linux** and require **Node.js 20+**.
 
 ### Unified MCP server for AI assistants
 
-Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.1.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
+Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.2.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
 
 | Module | What it does | Default |
 |---|---|---|
@@ -155,7 +155,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.4.0/toolshed-1.4.0.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.5.0/toolshed-1.5.0.tgz
 toolshed ui
 ```
 

@@ -6,6 +6,7 @@ import { parseWithPreset } from "./detect.js";
 import { filterDiagnostics } from "./filters.js";
 import { formatDiagnostics } from "./format.js";
 import { runCommand } from "./runner.js";
+import { noteCommandOutput } from "../raw-output.js";
 
 export const TOOL_DEFINITIONS = [
   {
@@ -94,15 +95,20 @@ export async function handleTool(name, args, root = process.cwd()) {
 
   if (name === "check_diagnostics") {
     const cmd = String(args.command || "");
-    const { exitCode, output } = await runCommand(cmd, root);
+    const { exitCode, output, timedOut } = await runCommand(cmd, root);
+    noteCommandOutput(output.length);
     const rawList = parseWithPreset(output, preset);
     const { kept, suppressedCount } = filterDiagnostics(rawList);
-    const report = formatDiagnostics(kept, {
-      root,
-      maxErrors,
-      suppressedCount,
-      includeSnippets,
-    });
+    const outcome = timedOut ? "timed out and was stopped" : `failed with exit code ${exitCode}`;
+    let report;
+    if (exitCode !== 0 && kept.length === 0) {
+      // Nothing parsed is not the same as nothing wrong: show why it failed.
+      const tail = output.trim().slice(-4000) || "(no output)";
+      report = `Diagnostics: the command ${outcome}, and no diagnostics could be read from its output.\n\nLast output:\n${tail}`;
+    } else {
+      report = formatDiagnostics(kept, { root, maxErrors, suppressedCount, includeSnippets });
+      if (timedOut) report += "\n\nNote: the command timed out and was stopped, so this list may be incomplete.";
+    }
     return {
       content: [{ type: "text", text: report }],
       isError: exitCode !== 0 || kept.some((d) => d.severity === "error"),

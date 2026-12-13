@@ -35,8 +35,8 @@ export function connectMysql(config) {
 
   /**
    * @param {string} sql
-   * @param {{ params?: unknown[], maxRows?: number, timeoutMs?: number }} [opts]
-   * @returns {Promise<{ columns: string[], rows: unknown[][], truncated: boolean }>}
+   * @param {{ params?: unknown[], maxRows?: number, timeoutMs?: number, origins?: boolean }} [opts]
+   * @returns {Promise<{ columns: string[], rows: unknown[][], truncated: boolean, origins?: (string | null)[] }>}
    */
   async function runReadOnly(sql, opts = {}) {
     const maxRows = opts.maxRows ?? config.maxRows;
@@ -55,6 +55,8 @@ export function connectMysql(config) {
       started = true;
       /** @type {string[]} */
       let columns = [];
+      /** @type {(string | null)[]} */
+      let origins = [];
       /** @type {unknown[][]} */
       const rows = [];
       let truncated = false;
@@ -66,8 +68,9 @@ export function connectMysql(config) {
           reject(new Error(`query exceeded ${timeoutMs} ms and was cancelled`));
         }, timeoutMs + 2000);
         const q = conn.query({ sql: opts.params ? mysql.format(sql, /** @type {any[]} */ (opts.params)) : sql, rowsAsArray: true });
-        q.on("fields", (/** @type {{ name: string }[]} */ f) => {
+        q.on("fields", (/** @type {{ name: string, orgName?: string, orgTable?: string }[]} */ f) => {
           columns = f.map((x) => x.name);
+          origins = f.map((x) => (x.orgTable && x.orgName ? x.orgName : null));
         });
         q.on("result", (/** @type {unknown[]} */ row) => {
           if (truncated) return;
@@ -92,7 +95,7 @@ export function connectMysql(config) {
           resolve(undefined);
         });
       });
-      return { columns, rows, truncated };
+      return { columns, rows, truncated, origins };
     } finally {
       // A destroyed connection has already been removed from the pool.
       if (!discard) {

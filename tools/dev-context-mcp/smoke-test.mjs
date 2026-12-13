@@ -34,6 +34,9 @@ const cleanEnv = Object.fromEntries(
   Object.entries(process.env).filter(([, v]) => typeof v === "string"),
 );
 
+// Keep test calls out of the real usage ledger.
+cleanEnv.TOOLSHED_USAGE_FILE = path.join(fixtureRoot, "usage.jsonl");
+
 let failures = 0;
 function check(label, cond, extra = "") {
   if (!cond) failures++;
