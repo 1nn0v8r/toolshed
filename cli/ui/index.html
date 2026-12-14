@@ -338,7 +338,7 @@
       letter-spacing: -0.025em;
       margin-top: 4px;
     }
-    .metric-sub { font-size: var(--text-xs); color: var(--ink-faint); margin-top: 2px; }
+    .metric-sub { font-size: var(--text-xs); color: var(--ink-soft); margin-top: 2px; }
 
     /* Flat hairline panels & cards */
     .panel {
@@ -617,39 +617,74 @@
     .chart-tip strong { color: var(--ink); font-weight: 600; }
     .chart-tip i { width: 10px; height: 2px; }
 
-    .tool-group { padding: 14px 18px; border-bottom: 1px solid var(--rule); }
-    .tool-group:last-child { border-bottom: 0; }
-    .tool-group-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-    .tool-group-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
-    .tool-group-head .status { font-size: var(--text-xs); align-items: baseline; }
-    .tool-group-head .status::before { transform: translateY(-1px); }
-    .tool-group-head .hint { margin-left: auto; font-size: var(--text-xs); color: var(--ink-soft); }
-    .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 0 20px; }
-    .tool-cell {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 4px 0;
-      font-size: var(--text-xs);
-      min-width: 0;
+    /* Bar that compares a number with the largest one in its list */
+    .bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-lift); overflow: hidden; }
+    .bar i { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--ink-soft); }
+    .bar.saved i { background: var(--series-saved); }
+    .ledger td.bar-cell { width: 30%; padding-left: 0; padding-right: 0; }
+
+    /* Rows that open to show what is inside them */
+    .fold { border-bottom: 1px solid var(--rule); }
+    .fold:last-child { border-bottom: 0; }
+    .fold-row {
+      display: grid;
+      grid-template-columns: 12px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      font-size: var(--text-sm);
     }
-    .tool-cell .mono { overflow: hidden; text-overflow: ellipsis; }
-    .tool-cell span:last-child { color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .tool-cell.unused .mono { color: var(--ink-soft); }
-    .tool-cell .needs::before {
+    .fold summary { margin: 0; color: var(--ink); list-style: none; }
+    .fold summary::-webkit-details-marker { display: none; }
+    .fold summary::before {
       content: '';
-      display: inline-block;
       width: 6px;
       height: 6px;
-      border-radius: 50%;
-      background: var(--amber);
-      margin-right: 6px;
+      border-right: 1.5px solid var(--ink-soft);
+      border-bottom: 1.5px solid var(--ink-soft);
+      transform: rotate(-45deg);
     }
+    .fold[open] > summary::before { transform: rotate(45deg); }
+    .fold summary:hover { background: var(--surface-lift); }
+    .fold summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+    .fold-name { font-weight: 600; }
+    .fold-body { padding: 4px 18px 16px 42px; }
+    .fold-cols { grid-template-columns: 12px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 64px 72px; }
+    .fold-head {
+      padding-top: 9px;
+      padding-bottom: 9px;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--ink-soft);
+      background: var(--surface-lift);
+      border-bottom: 1px solid var(--rule);
+    }
+    .fold-head span:first-child { grid-column: 1 / 3; }
+
+    .tool-lines { columns: 2; column-gap: 40px; }
+    .tool-line {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 70px 64px;
+      align-items: center;
+      gap: 12px;
+      padding: 5px 0;
+      font-size: var(--text-xs);
+      break-inside: avoid;
+    }
+    .tool-line .mono { overflow: hidden; text-overflow: ellipsis; }
+    .tool-line .num { color: var(--ink-soft); white-space: nowrap; }
+    .tool-line.unused .mono { color: var(--ink-soft); }
+    .tool-line .needs { grid-column: 2 / 4; text-align: right; }
+
+    .client-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; }
+    .client-grid .status { white-space: normal; align-items: baseline; }
+    .client-grid .status::before { transform: translateY(-1px); }
+    .client-grid .notice-detail { overflow-wrap: anywhere; }
     .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font-size: var(--text-sm); }
     .facts dt { color: var(--ink-soft); }
     .facts dd { margin: 0; overflow-wrap: anywhere; }
-    .name-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .name-list { columns: 2; column-gap: 20px; }
+    .name-list .status { display: flex; padding: 3px 0; font-size: var(--text-xs); font-weight: 400; white-space: normal; }
 
     .mono { font-family: var(--mono); font-size: var(--text-xs); }
     .muted { color: var(--ink-soft); }
@@ -770,6 +805,11 @@
       .topbar { padding: 0 14px; }
       .panel { overflow-x: auto; }
       .ledger.wide { min-width: 660px; }
+      .fold-cols { grid-template-columns: 12px minmax(0, 1.3fr) minmax(0, 1fr) 32px 52px; gap: 10px; }
+      .fold-cols .status { white-space: normal; overflow-wrap: anywhere; }
+      .fold-cols .bar, .fold-cols .bar-head { display: none; }
+      .tool-lines { columns: 1; }
+      .client-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -929,7 +969,7 @@
                 <button class="btn btn-quiet btn-sm" data-jump="usage">All usage</button>
               </div>
               <table class="ledger">
-                <thead><tr><th>Tool</th><th class="num">Calls</th><th class="num">Saved</th></tr></thead>
+                <thead><tr><th>Tool</th><th class="num">Calls</th><th class="num" colspan="2">Saved</th></tr></thead>
                 <tbody id="ov-savers"></tbody>
               </table>
             </div>
@@ -950,6 +990,9 @@
               <h2>All tools</h2>
               <span class="hint" id="ov-tools-hint">-</span>
             </div>
+            <div class="fold-row fold-cols fold-head" aria-hidden="true">
+              <span>Module</span><span>Status</span><span class="bar-head"></span><span class="num">Calls</span><span class="num">Saved</span>
+            </div>
             <div id="ov-tool-groups"></div>
           </div>
 
@@ -958,10 +1001,7 @@
               <h2>AI clients</h2>
               <button class="btn btn-quiet btn-sm" data-jump="clients">Manage clients</button>
             </div>
-            <table class="ledger wide">
-              <thead><tr><th>Client</th><th>dev-context</th><th>Runs from</th><th style="width: 130px;">Status</th></tr></thead>
-              <tbody id="ov-client-rows"></tbody>
-            </table>
+            <div class="panel-body"><div class="client-grid" id="ov-client-rows"></div></div>
           </div>
 
           <div class="panel" id="browser-panel">
@@ -984,7 +1024,7 @@
                 <h2>CLI tools</h2>
                 <button class="btn btn-quiet btn-sm" data-jump="clis">Open CLI tools</button>
               </div>
-              <div class="panel-body"><div class="name-list" id="ov-clis"></div></div>
+              <div id="ov-clis"></div>
             </div>
             <div class="panel">
               <div class="panel-head"><h2>This install</h2></div>
@@ -1357,6 +1397,24 @@
       return node;
     }
     const row = (...cells) => el("tr", {}, ...cells);
+    const bar = (value, max, cls = "") => el("span", { className: `bar ${cls}`, "aria-hidden": "true" },
+      value > 0 ? el("i", { style: `width:${(value / max) * 100}%;` }) : null);
+
+    // The page redraws every 15 seconds, so open rows and keyboard focus are kept by key.
+    const openFolds = new Set();
+    function fold(key, rowClass, cells, body) {
+      return el("details", {
+        className: "fold",
+        "data-fold": key,
+        open: openFolds.has(key),
+        ontoggle: (e) => e.target.open ? openFolds.add(key) : openFolds.delete(key),
+      }, el("summary", { className: `fold-row ${rowClass}` }, ...cells), body);
+    }
+    function replaceFolds(box, folds) {
+      const focused = box.contains(document.activeElement) ? document.activeElement.closest(".fold")?.dataset.fold : null;
+      box.replaceChildren(...folds);
+      if (focused) folds.find((f) => f.dataset.fold === focused)?.querySelector("summary").focus({ preventScroll: true });
+    }
 
     /** What a tool still needs before it works, or null. */
     function toolNeeds(tool) {
@@ -1427,22 +1485,35 @@
       renderNotices();
 
       const shown = inContainer ? [] : clients.filter((c) => c.connected || c.parseError || (c.detected && c.scope === "user"));
-      $("ov-client-rows").replaceChildren(...(shown.length ? shown.map((c) => {
+      const clientRow = (c) => {
         const old = c.connected && c.serverVersion && c.serverVersion !== mcpVersion;
-        const [cls, label] = c.parseError ? ["err", "Config error"] : c.serverMissing ? ["err", "File missing"] : !c.connected ? ["", "Not connected"] : old ? ["warn", "Other version"] : ["ok", "Connected"];
-        return row(
-          el("td", {}, el("strong", { textContent: c.name })),
-          el("td", { className: "mono", textContent: c.connected ? c.serverVersion || "unknown" : "-" }),
-          el("td", { className: "mono muted", style: "overflow-wrap:anywhere;", textContent: !c.connected ? "-" : c.usesThisInstall ? "This install" : c.serverPath ? c.serverPath.replace(/\/(?:dist|src)\/server\.\w+$/, "") : "Not a local file" }),
-          el("td", {}, el("span", { className: `status ${cls}`, textContent: label })));
-      }) : [row(el("td", { colSpan: 4, className: "muted", textContent: inContainer ? "Client configs live on your host machine. Run toolshed ui there to see them." : "No AI clients found on this machine." }))]));
+        const folder = c.usesThisInstall ? "this install" : c.serverPath ? c.serverPath.replace(/\/(?:dist|src)\/server\.\w+$/, "") : "not a local file";
+        const [rank, cls, label] = c.parseError ? [0, "err", "Config error"]
+          : c.serverMissing ? [0, "err", "File missing"]
+          : !c.connected ? [2, "", "Not connected"]
+          : old ? [1, "warn", `Runs ${c.serverVersion} from ${folder}`]
+          : [3, "ok", c.usesThisInstall ? "Connected" : "Connected, from another folder"];
+        return { rank, node: el("div", { title: c.connected ? `dev-context ${c.serverVersion || "unknown"}, ${folder}` : "" },
+          el("span", { className: `status ${cls}`, textContent: c.name }),
+          el("div", { className: "notice-detail", textContent: label })) };
+      };
+      // Clients with a problem come first.
+      $("ov-client-rows").replaceChildren(...(shown.length
+        ? shown.map(clientRow).sort((a, b) => a.rank - b.rank).map((r) => r.node)
+        : [el("div", { className: "muted", style: "grid-column:1/-1;", textContent: inContainer ? "Client configs live on your host machine. Run toolshed ui there to see them." : "No AI clients found on this machine." })]));
 
-      $("ov-clis").replaceChildren(...install.cliTools.map((t) =>
-        el("span", { className: `status ${t.ready ? "ok" : "warn"}`, title: t.description, textContent: t.ready ? t.name : `${t.name} (not installed)` })));
+      const categories = [...new Set(install.cliTools.map((t) => t.category))];
+      replaceFolds($("ov-clis"), categories.map((category) => {
+        const tools = install.cliTools.filter((t) => t.category === category);
+        const missing = tools.filter((t) => !t.ready).length;
+        return fold(`cli:${category}`, "", [
+          el("span", { className: "fold-name", textContent: category }),
+          el("span", { className: `status ${missing ? "warn" : "ok"}`, textContent: missing ? `${missing} of ${tools.length} not installed` : `${tools.length} ready` }),
+        ], el("div", { className: "fold-body" }, el("div", { className: "name-list" }, ...tools.map((t) =>
+          el("span", { className: `status ${t.ready ? "ok" : "warn"}`, title: t.description, textContent: t.ready ? t.name : `${t.name} (not installed)` })))));
+      }));
 
       const facts = [
-        ["Toolshed", toolshedVersion || "unknown"],
-        ["dev-context", mcpVersion],
         ["Node", state.nodeVersion],
         ["Browser", !state.playwrightInstalled ? "Off, needs Playwright" : state.browser.using || "Not available"],
         ["Web search", hasSearchProvider() ? "Own provider" : "DuckDuckGo, then developer sites"],
@@ -1490,25 +1561,35 @@
       const all = state.modules.flatMap((m) => m.tools);
       const period = usageRange === "24h" ? "in the last 24 hours" : usageRange === "7d" ? "in the last 7 days" : "so far";
       $("ov-tools-hint").textContent = `${all.filter((t) => used.has(t)).length} of ${all.length} used ${period}`;
-      $("ov-tool-groups").replaceChildren(...state.modules.map((m) => {
-        const on = state.inContainer || state.activeModules.includes(m.id);
+      const callsOf = (t) => used.get(t)?.calls || 0;
+      const groups = state.modules.map((m) => {
         const rows = m.tools.map((t) => used.get(t)).filter(Boolean);
-        const calls = rows.reduce((n, r) => n + r.calls, 0);
-        const saved = rows.reduce((n, r) => n + r.tokensSaved, 0);
-        return el("div", { className: "tool-group" },
-          el("div", { className: "tool-group-head" },
-            el("h3", { textContent: m.name }),
-            el("span", { className: `status ${on ? "ok" : ""}`, textContent: on ? "On" : m.requiresEnv ? `Off, needs ${m.requiresEnv}` : "Off" }),
-            el("span", { className: "hint", textContent: `${plural(m.tools.length, "tool")}, ${plural(calls, "call")}, ${compact(saved)} saved` })),
-          el("div", { className: "tool-grid" }, ...m.tools.map((t) => {
-            const u = used.get(t);
-            const needs = on ? toolNeeds(t) : null;
-            return el("div", {
-              className: `tool-cell${u ? "" : " unused"}`,
-              title: u ? `${t}: ${u.tokensSaved.toLocaleString()} tokens saved, last used ${timeAgo(u.lastTs)}` : `${t}: not used ${period}`,
-            }, el("span", { className: "mono", textContent: t }),
-            el("span", { className: needs ? "needs" : "", textContent: needs || (u ? plural(u.calls, "call") : "not used") }));
-          })));
+        return { m, calls: rows.reduce((n, r) => n + r.calls, 0), saved: rows.reduce((n, r) => n + r.tokensSaved, 0) };
+      });
+      const maxModule = Math.max(1, ...groups.map((g) => g.calls));
+      replaceFolds($("ov-tool-groups"), groups.map(({ m, calls, saved }) => {
+        const on = state.inContainer || state.activeModules.includes(m.id);
+        const blocked = on ? m.tools.filter(toolNeeds).length : 0;
+        const [cls, label] = !on ? ["", m.requiresEnv ? `Off, needs ${m.requiresEnv}` : "Off"] : blocked ? ["warn", `${plural(blocked, "tool")} not ready`] : ["ok", "On"];
+        const maxTool = Math.max(1, ...m.tools.map(callsOf));
+        const lines = [...m.tools].sort((a, b) => callsOf(b) - callsOf(a)).map((t) => {
+          const u = used.get(t);
+          const needs = on ? toolNeeds(t) : null;
+          return el("div", {
+            className: `tool-line${u ? "" : " unused"}`,
+            title: u ? `${t}: ${u.tokensSaved.toLocaleString()} tokens saved, last used ${timeAgo(u.lastTs)}` : `${t}: not used ${period}`,
+          }, el("span", { className: "mono", textContent: t }),
+          ...(needs
+            ? [el("span", { className: "needs" }, el("span", { className: "status warn", style: "font-size:12px;", textContent: needs }))]
+            : [bar(callsOf(t), maxTool), el("span", { className: "num", textContent: u ? plural(u.calls, "call") : "not used" })]));
+        });
+        return fold(`mod:${m.id}`, "fold-cols", [
+          el("span", {}, el("span", { className: "fold-name", textContent: m.name }), el("span", { className: "muted", textContent: `  ${plural(m.tools.length, "tool")}` })),
+          el("span", { className: `status ${cls}`, textContent: label }),
+          bar(calls, maxModule),
+          el("span", { className: "num", textContent: calls.toLocaleString(), "aria-label": plural(calls, "call") }),
+          el("span", { className: "num", textContent: compact(saved), "aria-label": `${compact(saved)} tokens saved` }),
+        ], el("div", { className: "fold-body" }, el("div", { className: "tool-lines" }, ...lines)));
       }));
     }
 
@@ -1574,14 +1655,15 @@
       $("ov-savers").replaceChildren(...(savers.length ? savers.map((t) => row(
         el("td", { className: "mono", textContent: t.tool }),
         el("td", { className: "num", textContent: t.calls.toLocaleString() }),
-        el("td", { className: "num", textContent: t.tokensSaved.toLocaleString() })))
-        : [row(el("td", { colSpan: 3, className: "muted", textContent: "No savings recorded in this period." }))]));
+        el("td", { className: "bar-cell" }, bar(t.tokensSaved, savers[0].tokensSaved, "saved")),
+        el("td", { className: "num", textContent: compact(t.tokensSaved) })))
+        : [row(el("td", { colSpan: 4, className: "muted", textContent: "No savings recorded in this period." }))]));
 
       $("ov-recent").replaceChildren(...(u.recent.length ? u.recent.slice(0, 6).map((r) => {
         const flag = callFlag(r);
         return row(
           el("td", { className: "mono" }, r.tool, flag ? el("span", { className: `status ${flag[0]}`, style: "margin-left:10px;font-size:12px;", textContent: flag[1] }) : null),
-          el("td", { className: "num", textContent: r.tokensSaved.toLocaleString() }),
+          el("td", { className: `num${r.tokensSaved ? "" : " muted"}`, textContent: r.tokensSaved.toLocaleString() }),
           el("td", { className: "num muted", style: "white-space:nowrap;", textContent: timeAgo(r.ts) }));
       }) : [row(el("td", { colSpan: 3, className: "muted", textContent: "No calls in this period." }))]));
 

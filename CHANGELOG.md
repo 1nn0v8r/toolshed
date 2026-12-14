@@ -15,6 +15,7 @@ All notable changes to the unified `toolshed` package (CLI, Web UI installer, Do
   - Daily work: `log-brief` shortens build and CI logs, `worktree-guard` finds clashing git worktrees.
 
 ### Changed
+- The Overview is easier to scan. **All tools** is one row per module with its status, calls and savings, and opens to list its tools by use. AI clients with a problem come first, CLI tools are grouped, and the biggest savers have bars.
 - Ships `dev-context-mcp` 4.3.0. See `tools/dev-context-mcp/CHANGELOG.md`.
 - Rebuilt the Claude Code plugin (1.4.0) from `dev-context-mcp` 4.3.0.
 
