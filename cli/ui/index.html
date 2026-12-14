@@ -1360,7 +1360,6 @@
 
     /** What a tool still needs before it works, or null. */
     function toolNeeds(tool) {
-      if (tool === "web_search" && !hasSearchProvider()) return "needs a key";
       if ((tool === "browse_page" || tool === "screenshot") && !state.playwrightInstalled) return "needs Playwright";
       return null;
     }
@@ -1390,7 +1389,6 @@
       }
       if (activeModules.includes("web")) {
         if (state.playwrightInstalled && state.browser.error) add("err", "The chosen browser cannot be used", state.browser.error);
-        if (!hasSearchProvider()) add("warn", "web_search has no search provider", "Without a key it uses DuckDuckGo, which often blocks it. Set TAVILY_API_KEY or SEARXNG_URL in the client config.");
         if (!state.playwrightInstalled) add("warn", "browse_page and screenshot are off", "They need Playwright, which is not in this install.");
       }
       return out;
@@ -1447,7 +1445,7 @@
         ["dev-context", mcpVersion],
         ["Node", state.nodeVersion],
         ["Browser", !state.playwrightInstalled ? "Off, needs Playwright" : state.browser.using || "Not available"],
-        ["Web search", hasSearchProvider() ? "Provider set" : "DuckDuckGo only"],
+        ["Web search", hasSearchProvider() ? "Own provider" : "DuckDuckGo, then developer sites"],
         ["Folder", install.mcp.dir.replace(/\\/g, "/")],
         ["Usage log", usageState ? usageState.usageFile : "-"],
       ];

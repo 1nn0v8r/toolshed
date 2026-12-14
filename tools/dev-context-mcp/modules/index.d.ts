@@ -78,3 +78,8 @@ export interface LaunchTarget {
 export const BROWSER_CHOICES: string[];
 export function readBrowserChoice(env?: NodeJS.ProcessEnv): { choice: string; source: "env" | "settings" | "default" };
 export function resolveBrowser(choice: string): { targets: LaunchTarget[]; wanted: string | null };
+
+export function freeSearch(
+  query: string,
+  count: number
+): Promise<{ hits: { title: string; url: string; snippet: string }[]; searched: string[]; failed: string[] }>;

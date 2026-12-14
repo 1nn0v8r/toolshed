@@ -440,7 +440,7 @@ function inspectCodexToml(filePath) {
       args = [...line.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[2] ?? m[1].replace(/\\(.)/g, "$1"));
     }
     if (inEnvSection) {
-      const key = line.match(/^\s*(TAVILY_API_KEY|SEARXNG_URL)\s*=\s*["'][^"']/)?.[1];
+      const key = line.match(/^\s*(TAVILY_API_KEY|SEARXNG_URL|MCP_BROWSER)\s*=\s*["'][^"']/)?.[1];
       if (key) env[key] = "set";
       const modMatch = line.match(/^\s*MCP_MODULES\s*=\s*"([^"]*)"/);
       if (modMatch) {

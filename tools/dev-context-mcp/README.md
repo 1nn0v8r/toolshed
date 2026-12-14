@@ -251,7 +251,7 @@ Every repo-aware tool also accepts an optional `repoRoot` argument, so one sessi
 | Tool | Does |
 |---|---|
 | `fetch_url` | Fetches a URL and strips HTML to text (15k characters by default). |
-| `web_search` | SearXNG (`SEARXNG_URL`), then Tavily (`TAVILY_API_KEY`), then keyless DuckDuckGo. |
+| `web_search` | Works without a key. Uses DuckDuckGo, and when that blocks automated searches, Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. Optional providers for full web search: `SEARXNG_URL` or `TAVILY_API_KEY`. |
 | `browse_page` | Renders a JavaScript page in your browser and returns its text. |
 | `screenshot` | PNG of a page in your browser, saved in the repo or returned inline. |
 
