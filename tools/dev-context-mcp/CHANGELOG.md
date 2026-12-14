@@ -13,6 +13,9 @@ All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](ht
 - `playwright-core` is now a dependency, so the browser tools work without a browser download. Pages still open hidden with an empty profile, without your logins.
 - Results name the browser that was used.
 
+### Fixed
+- `web_search` gives up on a search site that does not answer within 10 seconds.
+
 ## 4.2.0 - 2026-12-13
 
 ### Added

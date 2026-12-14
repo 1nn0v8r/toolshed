@@ -183,7 +183,7 @@ async function searxngSearch(query: string, count: number, baseUrl: string): Pro
   const u = new URL("search", root);
   u.searchParams.set("q", query);
   u.searchParams.set("format", "json");
-  const res = await fetch(u, { headers: { accept: "application/json", "user-agent": "dev-context-mcp/3.0" } });
+  const res = await fetch(u, { headers: { accept: "application/json", "user-agent": "dev-context-mcp/3.0" }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
   if (!res.ok) {
     throw new Error(
       `SearXNG search failed: ${res.status}` +
@@ -203,6 +203,7 @@ async function tavilySearch(query: string, count: number, key: string): Promise<
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ api_key: key, query, max_results: count }),
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Tavily search failed: ${res.status}`);
   const data = (await res.json()) as { results?: Array<{ title?: string; url?: string; content?: string }> };
@@ -213,13 +214,16 @@ async function tavilySearch(query: string, count: number, key: string): Promise<
   }));
 }
 
+// A search site that never answers must not hang the tool.
+const SEARCH_TIMEOUT_MS = 10_000;
+
 // After a bot check, leave DuckDuckGo alone for an hour.
 let duckBlockedUntil = 0;
 
 async function duckSearch(query: string, count: number): Promise<SearchHit[]> {
   const u = new URL("https://html.duckduckgo.com/html/");
   u.searchParams.set("q", query);
-  const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 dev-context-mcp" } });
+  const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 dev-context-mcp" }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`DuckDuckGo search failed: ${res.status}`);
   const html = await res.text();
   // A bot check is served with a success status; it is not an empty result list.

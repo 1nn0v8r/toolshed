@@ -1,0 +1,45 @@
+{
+  "name": "wire-check",
+  "version": "0.1.0",
+  "description": "Zero-dependency static auditor for broken internal imports, missing exports, orphan files, test-only unwired modules, and diff blast radius.",
+  "type": "module",
+  "bin": {
+    "wire-check": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "keywords": [
+    "dead-code",
+    "unused-exports",
+    "orphan-files",
+    "imports",
+    "blast-radius",
+    "static-analysis",
+    "ai-coding",
+    "cli"
+  ],
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/wire-check"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/wire-check#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "^5.6.0"
+  }
+}

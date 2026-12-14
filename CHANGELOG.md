@@ -9,6 +9,11 @@ All notable changes to the unified `toolshed` package (CLI, Web UI installer, Do
 - `browse_page` and `screenshot` work in a normal install. They needed a separate Playwright download.
 - `web_search` works without a key, an account or Docker. When DuckDuckGo blocks it, it searches Stack Overflow, MDN, GitHub, Hacker News and Wikipedia instead.
 
+- 13 new command line tools, each run as `toolshed <name>`:
+  - Checks before you commit: `sec-guard`, `resilience-guard`, `verify-guard`, `migrate-guard`, `ci-guard`, `dup-check`, `wire-check` and `contract-check`.
+  - MCP servers and AI clients: `mcp-lock`, `mcp-probe` and `perm-guard`.
+  - Daily work: `log-brief` shortens build and CI logs, `worktree-guard` finds clashing git worktrees.
+
 ### Changed
 - Ships `dev-context-mcp` 4.3.0. See `tools/dev-context-mcp/CHANGELOG.md`.
 - Rebuilt the Claude Code plugin (1.4.0) from `dev-context-mcp` 4.3.0.
