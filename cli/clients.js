@@ -376,7 +376,7 @@ export function describeServer(entry) {
   const none = { serverPath: null, serverMissing: false, serverVersion: null, usesThisInstall: false, hasSearchProvider: false, hasOwnBrowser: false };
   if (!entry || typeof entry !== "object") return none;
   const env = entry.env && typeof entry.env === "object" ? /** @type {Record<string, unknown>} */ (entry.env) : {};
-  const hasSearchProvider = Boolean(env.TAVILY_API_KEY || env.SEARXNG_URL);
+  const hasSearchProvider = Boolean(env.TAVILY_API_KEY || env.SEARXNG_URL || env.EXA_API_KEY);
   const hasOwnBrowser = Boolean(env.MCP_BROWSER);
   const args = Array.isArray(entry.args) ? entry.args.map(String) : [];
   const script = args.find((a) => /\.(?:js|mjs|cjs|ts)$/.test(a) && path.isAbsolute(a));
@@ -440,7 +440,7 @@ function inspectCodexToml(filePath) {
       args = [...line.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[2] ?? m[1].replace(/\\(.)/g, "$1"));
     }
     if (inEnvSection) {
-      const key = line.match(/^\s*(TAVILY_API_KEY|SEARXNG_URL|MCP_BROWSER)\s*=\s*["'][^"']/)?.[1];
+      const key = line.match(/^\s*(TAVILY_API_KEY|SEARXNG_URL|EXA_API_KEY|MCP_BROWSER)\s*=\s*["'][^"']/)?.[1];
       if (key) env[key] = "set";
       const modMatch = line.match(/^\s*MCP_MODULES\s*=\s*"([^"]*)"/);
       if (modMatch) {

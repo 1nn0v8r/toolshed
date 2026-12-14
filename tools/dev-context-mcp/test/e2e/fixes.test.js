@@ -109,7 +109,7 @@ describe("web_search with DuckDuckGo", () => {
       if (q === "empty") return new Response('<div class="no-results">No results.</div>', { status: 200 });
       return new Response('<a rel="x" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.test%2Fa">A <b>hit</b></a><a class="result__snippet" href="#">challenge text</a>', { status: 200 });
     };`);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => typeof v === "string" && !/^(SEARXNG_URL|TAVILY_API_KEY|MCP_|NODE_TEST_CONTEXT|DATABASE_URL)/i.test(k)));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => typeof v === "string" && !/^(SEARXNG_URL|TAVILY_API_KEY|EXA_API_KEY|MCP_|NODE_TEST_CONTEXT|DATABASE_URL)/i.test(k)));
     const client = new Client({ name: "ddg", version: "1.0.0" }, { capabilities: {} });
     await client.connect(new StdioClientTransport({
       command: process.execPath,

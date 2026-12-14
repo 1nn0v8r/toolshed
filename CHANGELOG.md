@@ -7,7 +7,7 @@ All notable changes to the unified `toolshed` package (CLI, Web UI installer, Do
 ### Added
 - **Browser** setting on the Overview: pick the browser that opens pages for your AI clients. It starts on the system default and applies to every client at once, without a restart.
 - `browse_page` and `screenshot` work in a normal install. They needed a separate Playwright download.
-- `web_search` works without a key, an account or Docker. When DuckDuckGo blocks it, it searches Stack Overflow, MDN, GitHub, Hacker News and Wikipedia instead.
+- `web_search` searches the whole web without a key, an account or Docker, using Exa. If Exa does not answer, it tries DuckDuckGo, then Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. Set `MCP_EXA=0` to never send searches to Exa.
 
 - 13 new command line tools, each run as `toolshed <name>`:
   - Checks before you commit: `sec-guard`, `resilience-guard`, `verify-guard`, `migrate-guard`, `ci-guard`, `dup-check`, `wire-check` and `contract-check`.

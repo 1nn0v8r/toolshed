@@ -79,6 +79,10 @@ export const BROWSER_CHOICES: string[];
 export function readBrowserChoice(env?: NodeJS.ProcessEnv): { choice: string; source: "env" | "settings" | "default" };
 export function resolveBrowser(choice: string): { targets: LaunchTarget[]; wanted: string | null };
 
+export class ExaLimitError extends Error {}
+export function exaEnabled(env?: NodeJS.ProcessEnv): boolean;
+export function exaSearch(query: string, count: number): Promise<{ title: string; url: string; snippet: string }[]>;
+
 export function freeSearch(
   query: string,
   count: number

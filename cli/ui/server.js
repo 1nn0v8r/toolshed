@@ -170,7 +170,7 @@ export function createUiServer(opts = {}) {
           nodeVersion: process.version,
           playwrightInstalled: hasPlaywright(),
           browser: getBrowserState(browserEnv),
-          searchProviderEnv: Boolean(process.env.TAVILY_API_KEY || process.env.SEARXNG_URL),
+          searchProviderEnv: Boolean(process.env.TAVILY_API_KEY || process.env.SEARXNG_URL || process.env.EXA_API_KEY),
           activeModules: getActiveModules(clients),
           schemaMeasured: schema.measured,
           inContainer,

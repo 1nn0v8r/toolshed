@@ -73,7 +73,7 @@ test("web_search falls back after a bot check, says so, and leaves DuckDuckGo al
     assert.match(text, /not a full web search/);
     assert.match(text, /No answer from: .*GitHub/);
     assert.match(text, /1\. Fetch API\n\s+https:\/\/developer\.mozilla\.org\/f/);
-    assert.match(/** @type {any} */ ((await search("zzz yyy")).content[0]).text, /^No results for "zzz yyy"\. DuckDuckGo did not allow/);
+    assert.match(/** @type {any} */ ((await search("zzz yyy")).content[0]).text, /^No results for "zzz yyy"\. No general search engine answered/);
     assert.equal(asked.filter((h) => h === DDG).length, 1);
 
     globalThis.fetch = /** @type {any} */ (async () => { throw new Error("offline"); });

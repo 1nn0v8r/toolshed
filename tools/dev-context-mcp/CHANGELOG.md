@@ -7,7 +7,8 @@ All notable changes to dev-context-mcp. Versions follow [Semantic Versioning](ht
 ### Added
 - `browse_page` and `screenshot` use the system's default browser on Windows, macOS and Linux. Supported: Chrome, Edge, Firefox, Brave, Vivaldi, Opera and Chromium. If the default cannot be controlled (Safari, for example), another installed browser is used and the result says so.
 - Pick a browser in Toolshed UI, with `MCP_BROWSER` (a name or a full path), or per call with the `browser` option. A browser picked by name is never swapped for another.
-- `web_search` without a key no longer fails when DuckDuckGo shows a bot check. It searches the public APIs of Stack Overflow, MDN, GitHub, Hacker News and Wikipedia, drops results that do not match the query, and says that it was not a full web search. DuckDuckGo is then left alone for an hour.
+- `web_search` is a full web search without a key, an account or Docker. It uses Exa first, and shows up to 300 characters per result. `EXA_API_KEY` uses your own Exa account, and `MCP_EXA=0` turns Exa off.
+- When Exa reaches its limit or does not answer, `web_search` tries DuckDuckGo. If that shows a bot check, it searches the public APIs of Stack Overflow, MDN, GitHub, Hacker News and Wikipedia, drops results that do not match the query, and says that it was not a full web search. DuckDuckGo is then left alone for an hour.
 
 ### Changed
 - `playwright-core` is now a dependency, so the browser tools work without a browser download. Pages still open hidden with an empty profile, without your logins.

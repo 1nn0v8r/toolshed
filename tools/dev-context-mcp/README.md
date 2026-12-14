@@ -251,9 +251,11 @@ Every repo-aware tool also accepts an optional `repoRoot` argument, so one sessi
 | Tool | Does |
 |---|---|
 | `fetch_url` | Fetches a URL and strips HTML to text (15k characters by default). |
-| `web_search` | Works without a key. Uses DuckDuckGo, and when that blocks automated searches, Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. Optional providers for full web search: `SEARXNG_URL` or `TAVILY_API_KEY`. |
+| `web_search` | Full web search without a key or account. Uses [Exa](https://exa.ai), then DuckDuckGo, then Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. To use your own provider instead, set `SEARXNG_URL` or `TAVILY_API_KEY`. |
 | `browse_page` | Renders a JavaScript page in your browser and returns its text. |
 | `screenshot` | PNG of a page in your browser, saved in the repo or returned inline. |
+
+Search queries are sent to the service that answers them. Exa limits keyless searches, so many in a short burst can reach the limit. `web_search` then uses the next service for a minute, and says so if only the developer sites answered. Set `EXA_API_KEY` to use your own Exa account, or `MCP_EXA=0` to never send searches to Exa.
 
 `browse_page` and `screenshot` open pages in your system's default browser. They run hidden with an empty profile, so pages never see your logins, cookies or history.
 
@@ -275,6 +277,8 @@ All settings are environment variables. None are required for local stdio use.
 | `MCP_BROWSER` | Browser for `browse_page` and `screenshot`: `default`, `chrome`, `edge`, `firefox`, `brave`, `vivaldi`, `opera`, `chromium`, `bundled`, or the full path of a browser. Overrides the Toolshed UI setting. |
 | `SEARXNG_URL` | Use a SearXNG instance for `web_search`. |
 | `TAVILY_API_KEY` | Use Tavily for `web_search` when `SEARXNG_URL` is unset. |
+| `EXA_API_KEY` | Use your own Exa account for `web_search` when neither of the above is set. |
+| `MCP_EXA` | Set to `0` to never send searches to Exa. |
 | `MCP_TRANSPORT` | `stdio` (default) or `http`. The flags `--stdio` and `--http` also work. |
 | `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | HTTP bind address. Default `127.0.0.1:3000`. |
 | `MCP_AUTH_TOKEN` | Bearer token. **Required** for HTTP. |

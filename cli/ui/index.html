@@ -1516,7 +1516,7 @@
       const facts = [
         ["Node", state.nodeVersion],
         ["Browser", !state.playwrightInstalled ? "Off, needs Playwright" : state.browser.using || "Not available"],
-        ["Web search", hasSearchProvider() ? "Own provider" : "DuckDuckGo, then developer sites"],
+        ["Web search", hasSearchProvider() ? "Own provider" : "Built in, no key needed"],
         ["Folder", install.mcp.dir.replace(/\\/g, "/")],
         ["Usage log", usageState ? usageState.usageFile : "-"],
       ];

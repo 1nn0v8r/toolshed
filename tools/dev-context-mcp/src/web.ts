@@ -1,7 +1,7 @@
 // Web / browse tools.
 //
 //   • fetch_url   , GET a URL, return readable text (HTML stripped) or raw body.
-//   • web_search  , SearXNG (SEARXNG_URL) → Tavily (TAVILY_API_KEY) → DuckDuckGo → public APIs of developer sites.
+//   • web_search  , SearXNG (SEARXNG_URL) → Tavily (TAVILY_API_KEY) → Exa (keyless, MCP_EXA=0 turns it off) → DuckDuckGo → public APIs of developer sites.
 //   • browse_page , render a JS page in the chosen browser and read text.
 //   • screenshot  , screenshot in the chosen browser, to a file or inline image.
 //
@@ -16,7 +16,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import type { Tool, CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { untrusted, safePathIn } from "./util.js";
 import { confineRoot, type Session } from "./security.js";
-import { BROWSER_CHOICES, freeSearch, noteRawOutput, readBrowserChoice, resolveBrowser } from "../modules/index.js";
+import { BROWSER_CHOICES, ExaLimitError, exaEnabled, exaSearch, freeSearch, noteRawOutput, readBrowserChoice, resolveBrowser } from "../modules/index.js";
 
 type ToolResult = CallToolResult;
 
@@ -253,13 +253,14 @@ async function duckSearch(query: string, count: number): Promise<SearchHit[]> {
 }
 
 /** Used when no general search engine answers. Says plainly what was and was not searched. */
-async function developerSearch(query: string, count: number): Promise<ToolResult> {
+async function developerSearch(query: string, count: number, reason = ""): Promise<ToolResult> {
   const { hits, searched, failed } = await freeSearch(query, count);
   if (!searched.length) {
-    return { content: [{ type: "text", text: "Search failed: DuckDuckGo did not answer, and neither did the developer sites. Check the internet connection." }], isError: true };
+    return { content: [{ type: "text", text: "Search failed: no search engine answered, and neither did the developer sites. Check the internet connection." }], isError: true };
   }
   const scope =
-    `DuckDuckGo did not allow this search, so these sites were searched instead: ${searched.join(", ")}.` +
+    (reason ? `${reason} ` : "") +
+    `No general search engine answered, so these sites were searched instead: ${searched.join(", ")}.` +
     (failed.length ? ` No answer from: ${failed.join(", ")}.` : "") +
     " This is not a full web search. It suits programming questions; news and general topics can be missing or old.";
   if (!hits.length) return { content: [{ type: "text", text: `No results for "${query}". ${scope}` }] };
@@ -287,10 +288,17 @@ async function webSearch(args: Record<string, unknown>): Promise<ToolResult> {
       provider = "tavily";
       hits = await tavilySearch(query, count, tavily);
     } else {
-      const blocked = Date.now() < duckBlockedUntil;
-      const found = blocked ? null : await duckSearch(query, count).catch(() => null);
-      if (!found) return await developerSearch(query, count);
-      provider = "duckduckgo (keyless)";
+      let limit = "";
+      const exa = exaEnabled()
+        ? await exaSearch(query, count).catch((e: unknown) => {
+            if (e instanceof ExaLimitError) limit = e.message;
+            return null;
+          })
+        : null;
+      const duck = exa || Date.now() < duckBlockedUntil ? null : await duckSearch(query, count).catch(() => null);
+      const found = exa ?? duck;
+      if (!found) return await developerSearch(query, count, limit);
+      provider = exa ? "exa" : "duckduckgo (keyless)";
       hits = found;
     }
   } catch (e) {
@@ -479,7 +487,7 @@ export function getWebToolDefinitions(): Tool[] {
       name: "web_search",
       description:
         "Search the web and return a ranked list of {title, url, snippet}. Uses a self-hosted SearXNG instance " +
-        "(if SEARXNG_URL set), else Tavily (if TAVILY_API_KEY set), else DuckDuckGo, else developer sites " +
+        "(if SEARXNG_URL set), else Tavily (if TAVILY_API_KEY set), else Exa, else DuckDuckGo, else developer sites " +
         "(Stack Overflow, MDN, GitHub, Hacker News, Wikipedia). Short keyword queries work best. " +
         "Follow up with fetch_url to read a result.",
       inputSchema: {
