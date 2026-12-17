@@ -1,6 +1,9 @@
 // Barrel re-export of all consolidated MCP modules.
 export { trackRawOutput, noteRawOutput, noteCommandOutput, SHELL_OUTPUT_LIMIT } from "./raw-output.js";
 export { runShell } from "./shell.js";
+export { BROWSER_CHOICES, readBrowserChoice, resolveBrowser } from "./browsers.js";
+export { freeSearch } from "./free-search.js";
+export { ExaLimitError, exaEnabled, exaSearch } from "./exa-search.js";
 export {
   TOOLS as GIT_HISTORY_TOOLS,
   callTool as callGitHistoryTool,

@@ -27,3 +27,5 @@ All official installers and tarballs are built directly from tagged commits via 
 ## Privacy
 
 `toolshed` runs locally on your machine and does not collect, track, or transmit any personal data or telemetry to external servers. Local token usage logs (`~/.toolshed/usage.jsonl`) remain solely on your device and can be disabled (`TOOLSHED_TRACK_USAGE=0`) or cleared at any time.
+
+Some tools contact outside services, only when your assistant uses them. `web_search` sends the search query to the service that answers it: your own SearXNG or Tavily if configured, otherwise [Exa](https://exa.ai), then DuckDuckGo, then the public APIs of Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. Set `MCP_EXA=0` to never send searches to Exa. `fetch_url`, `browse_page` and `screenshot` open the address they are given.

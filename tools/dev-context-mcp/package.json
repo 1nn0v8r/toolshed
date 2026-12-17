@@ -1,6 +1,6 @@
 {
   "name": "dev-context-mcp",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "type": "module",
   "description": "Unified repo-scoped MCP server for AI coding assistants: token-capped search, reads and edits, git history/blame, diagnostics trimming, test failure reporting, optional read-only DB schema inspection, shell, and web tools. Runs over stdio or hardened HTTP.",
   "main": "dist/server.js",
@@ -54,6 +54,7 @@
     "mysql2": "^3.24.6",
     "pg": "^8.23.1",
     "pg-cursor": "^2.22.1",
+    "playwright-core": "^1.65.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {

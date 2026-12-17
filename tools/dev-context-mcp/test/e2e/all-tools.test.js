@@ -15,12 +15,14 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { BROWSERS, findBrowsers } from "../../modules/browsers.js";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const pathDirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
 const hasRgIn = (dir) => ["rg", "rg.exe", "rg.cmd", "rg.bat"].some((f) => fs.existsSync(path.join(dir, f)));
 const rgInstalled = pathDirs.some(hasRgIn);
-const playwright = await import("playwright").then((m) => m.chromium ?? m.default?.chromium, () => null);
+const bundled = await import("playwright-core").then((m) => fs.existsSync(m.default.chromium.executablePath()), () => false);
+const installed = findBrowsers();
 const PEM_BODY = "MIIfixture" + "Zm9vYmFy".repeat(4);
 
 const MATH_V1 = "export function clamp(n: number, lo: number, hi: number): number {\n  return n;\n}\n\nexport function clampInt(n: number): number {\n  return Math.trunc(n);\n}\n";
@@ -153,7 +155,7 @@ function suite(label, useRg) {
         command: process.execPath,
         args: [path.join(pkgDir, "node_modules", "tsx", "dist", "cli.mjs"), path.join(pkgDir, "src", "server.ts")],
         cwd: repo,
-        env: { ...env, REPO_ROOT: repo, SEARXNG_URL: web.base, TOOLSHED_USAGE_FILE: path.join(tmp, "usage.jsonl") },
+        env: { ...env, REPO_ROOT: repo, SEARXNG_URL: web.base, TOOLSHED_USAGE_FILE: path.join(tmp, "usage.jsonl"), TOOLSHED_SETTINGS_FILE: path.join(tmp, "settings.json") },
         stderr: "ignore",
       }));
     });
@@ -683,12 +685,21 @@ function suite(label, useRg) {
       await fails("web_search", { query: "" }, /query is required/);
     });
 
-    test("browse_page and screenshot: real browser, or a clear message without one", async () => {
-      if (!playwright) {
-        await fails("browse_page", { url: `${web.base}/page` }, /Playwright is not installed/);
-        await fails("screenshot", { url: `${web.base}/page` }, /Playwright is not installed/);
+    test("browse_page and screenshot: real browser, or a clear message without one", async (t) => {
+      await fails("browse_page", { url: `${web.base}/page`, browser: path.resolve("some.exe") }, /Unknown browser/);
+      const absent = BROWSERS.find((b) => !installed.some((i) => i.id === b.id));
+      if (absent) await fails("browse_page", { url: `${web.base}/page`, browser: absent.id }, /is not installed here/);
+      if (!installed.length && !bundled) {
+        await fails("browse_page", { url: `${web.base}/page` }, /no browser could be started/);
+        await fails("screenshot", { url: `${web.base}/page` }, /no browser could be started/);
         return;
       }
+      for (const b of installed) {
+        const text = await ok("browse_page", { url: `${web.base}/page`, browser: b.id });
+        assert.ok(text.includes(`Browser: ${b.name} `) && text.includes("rendered by js"), text);
+      }
+      const used = /Browser: (.*)/.exec(await ok("browse_page", { url: `${web.base}/page` }))?.[1];
+      t.diagnostic(`opened pages with: ${installed.map((b) => b.id).join(", ") || "bundled"}; default: ${used}`);
       assert.match(await ok("browse_page", { url: `${web.base}/page` }), /rendered by js/);
       const one = await ok("browse_page", { url: `${web.base}/page`, selector: "#x" });
       assert.ok(one.includes("Pick me") && !one.includes("Hello page"));

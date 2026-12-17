@@ -57,7 +57,7 @@ All tools support **Windows, macOS, and Linux** and require **Node.js 20+**.
 
 ### Unified MCP server for AI assistants
 
-Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.2.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
+Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4.3.0) and toggle the modules you need via `toolshed ui`, `toolshed setup`, or `MCP_MODULES`:
 
 | Module | What it does | Default |
 |---|---|---|
@@ -65,7 +65,7 @@ Configure **one** MCP server ([dev-context-mcp](tools/dev-context-mcp), Stable 4
 | `git-history` | File history, grouped blame, line origin, commit search (pickaxe), churn, and contributors. | ON |
 | `diagnostics` | Runs project typecheckers and linters (`tsc`, `eslint`, `pyright`, `ruff`, `cargo`) with deduplicated output. | ON |
 | `test-report` | Auto-detects test runners and returns only failing tests with trimmed stacks. | ON |
-| `web` | Fetches stripped page text, web search, and optional Playwright browsing/screenshots. | ON |
+| `web` | Fetches stripped page text, web search, and browsing/screenshots in your own browser. | ON |
 | `supply-chain` | Catches AI-hallucinated (slopsquatted), typosquatted, brand-new, and deprecated packages on npm, PyPI, crates.io, and Go. | ON |
 | `db` | Read-only PostgreSQL/MySQL schema inspection and guarded `SELECT` queries. | Auto (when `DATABASE_URL` is set) |
 
@@ -76,6 +76,7 @@ Measure, audit, summarize, and pack what goes into a model's context window.
 | Tool | What it does | Type | Runtime deps | Status |
 |---|---|---|---|---|
 | [diff-brief](tools/diff-brief) | Summarizes sprawling git diffs and PRs into token-compact review briefs with risk flags, lockfile deltas, and symbol changes. | CLI | Zero | Beta (0.1.0) |
+| [log-brief](tools/log-brief) | Distills sprawling build, CI, and crash logs into token-compact failure briefs with folded stack traces, deduplicated errors, and secret redaction. | CLI | Zero | Experimental (0.1.0) |
 | [mcp-audit](tools/mcp-audit) | Audits MCP servers and client configs (`.mcp.json`, Cursor, VS Code) for upfront token tax, schema bloat, tool collisions, and config hygiene. | CLI | Zero | Beta (0.1.0) |
 | [repo-pack](tools/repo-pack) | Bundles chosen project files into one prompt-ready Markdown or XML file within a hard token budget. | CLI | 1 (`picomatch`) | Beta (0.1.0) |
 | [token-count](tools/token-count) | Estimates the token cost of files and folders, or counts exactly with the Anthropic API. | CLI | Zero | Beta (0.1.0) |
@@ -87,10 +88,17 @@ Keep instruction files aligned and stop secrets, personal paths, or destructive 
 | Tool | What it does | Type | Runtime deps | Status |
 |---|---|---|---|---|
 | [agent-rules-sync](tools/agent-rules-sync) | Keeps AI coding instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor `.mdc`, Copilot, Windsurf) in sync and catches drift, broken references, and token bloat in CI. | CLI | Zero | Beta (0.1.0) |
+| [ci-guard](tools/ci-guard) | Audits GitHub Actions workflows and composite actions for supply-chain, pwn-request, script-injection, permission, and reliability hazards. | CLI | Zero | Experimental (0.1.0) |
 | [claude-code-hooks](tools/claude-code-hooks) | Claude Code hooks that block reading secret files, writing secrets, and destructive shell commands, and auto-format edits. Includes an installer. | Hooks | Zero | Beta (0.1.0) |
 | [commit-guard](tools/commit-guard) | Pre-commit hook and CLI that blocks secrets, personal paths, `.env` files, oversized files, and typographic punctuation. | CLI, git hook | Zero | Beta (0.1.0) |
+| [mcp-lock](tools/mcp-lock) | Locks MCP tool descriptions, input schemas, and annotations into `.mcp-lock.json` and catches rug-pulls and drift in CI. | CLI | Zero | Experimental (0.1.0) |
+| [migrate-guard](tools/migrate-guard) | Audits SQL and ORM database migrations for locking hazards, destructive changes, missing lock timeouts, and edited committed migrations. | CLI | Zero | Experimental (0.1.0) |
+| [perm-guard](tools/perm-guard) | Audits AI agent permissions, sandboxes, hooks, and MCP auto-approvals across Claude Code, Cursor, Codex, Gemini CLI, VS Code, and OpenCode. | CLI | Zero | Experimental (0.1.0) |
 | [prompt-shield](tools/prompt-shield) | Detects and strips invisible Unicode, ASCII smuggling, Trojan Source bidi controls, and prompt injection across AI rules, diffs, and MCP servers. | CLI | Zero | Experimental (0.1.0) |
+| [resilience-guard](tools/resilience-guard) | Audits JS/TS and Python code for production resilience hazards: missing HTTP timeouts, unchecked statuses, backoff-free retries, unbounded concurrency, sync I/O in async, and ReDoS. | CLI | Zero | Experimental (0.1.0) |
+| [sec-guard](tools/sec-guard) | Audits JS/TS and Python code for OWASP and AI-introduced security bugs (SQLi, command injection, fallback secrets, disabled TLS, SSRF, XSS, weak crypto). | CLI | Zero | Experimental (0.1.0) |
 | [skill-lint](tools/skill-lint) | Validates Agent Skills (`SKILL.md`) against the open spec, audits startup token budgets, checks broken script/reference links, and flags risky tool permissions. | CLI | Zero | Beta (0.1.0) |
+| [verify-guard](tools/verify-guard) | Catches verification theater in AI-assisted diffs and repos: deleted/skipped tests, empty catch blocks, `@ts-ignore`/`any` escapes, and weakened configs. | CLI | Zero | Experimental (0.1.0) |
 
 ### Codebase and release maintenance
 
@@ -99,9 +107,14 @@ Fast, deterministic CLIs for everyday repository hygiene.
 | Tool | What it does | Type | Runtime deps | Status |
 |---|---|---|---|---|
 | [changelog-gen](tools/changelog-gen) | Turns commit messages into Keep a Changelog entries, with per-tool tags and paths for monorepos. | CLI | Zero | Beta (0.1.0) |
+| [contract-check](tools/contract-check) | Catches API and schema contract drift between backend routes, client fetch/axios calls, and OpenAPI specs. | CLI | Zero | Experimental (0.1.0) |
 | [dep-check](tools/dep-check) | Scans codebases for unused, missing, and misplaced dependencies in `package.json`. | CLI | Zero | Beta (0.1.0) |
+| [dup-check](tools/dup-check) | Detects duplicated code blocks, copy-pasted functions, and AI micro-reinventions across repos and git diffs. | CLI | Zero | Experimental (0.1.0) |
 | [env-check](tools/env-check) | Finds env vars your code reads that `.env.example` does not document, and stale ones it does. | CLI | Zero | Beta (0.1.0) |
 | [flake-check](tools/flake-check) | Scans test files for non-deterministic anti-patterns and stress-runs test commands to catch flaky tests and timing outliers. | CLI | Zero | Experimental (0.1.0) |
+| [mcp-probe](tools/mcp-probe) | Tests MCP servers for stdio wire pollution, protocol and JSON Schema contract bugs, and declarative smoke-test regressions. | CLI | Zero | Experimental (0.1.0) |
+| [wire-check](tools/wire-check) | Audits broken internal imports, missing exports, orphan files, test-only unwired modules, and diff blast radius. | CLI | Zero | Experimental (0.1.0) |
+| [worktree-guard](tools/worktree-guard) | Audits git worktrees, detects cross-worktree file and lockfile collisions, and safely prunes stale or merged workspaces. | CLI | Zero | Experimental (0.1.0) |
 
 <!--
 Add new tools to the matching category table above, one row each, in alphabetical order.
@@ -155,7 +168,7 @@ To enable it automatically for everyone working in a repository, add this to `.c
 **With Node.js (recommended for one-click local AI client setup):**
 
 ```bash
-npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.5.0/toolshed-1.5.0.tgz
+npm install -g https://github.com/1nn0v8r/toolshed/releases/download/toolshed%401.6.0/toolshed-1.6.0.tgz
 toolshed ui
 ```
 

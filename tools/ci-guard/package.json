@@ -1,0 +1,45 @@
+{
+  "name": "ci-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI that audits GitHub Actions workflows and composite actions for supply-chain, pwn-request, script-injection, permission, and reliability hazards.",
+  "type": "module",
+  "bin": {
+    "ci-guard": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "github-actions",
+    "ci",
+    "security",
+    "supply-chain",
+    "sha-pinning",
+    "sarif",
+    "ai-coding",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/ci-guard"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/ci-guard#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

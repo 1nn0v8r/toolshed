@@ -97,37 +97,46 @@ test("diagnostics runner: a timeout stops the process and is reported", async ()
 });
 
 describe("web_search with DuckDuckGo", () => {
-  let client;
-  before(async () => {
+  /** A fresh server each time, because a bot check is remembered for an hour. */
+  const searchAll = async (...queries) => {
     const stub = path.join(tmp, "stub.mjs");
     fs.writeFileSync(stub, `globalThis.fetch = async (u) => {
-      const q = new URL(u).searchParams.get("q");
+      const url = new URL(u), q = url.searchParams.get("q");
+      if (url.hostname === "developer.mozilla.org") return new Response(JSON.stringify({ documents: [{ title: "Blocked blocked200 page", mdn_url: "/m", summary: "s" }] }));
+      if (url.hostname !== "html.duckduckgo.com") return new Response("{}");
       if (q === "blocked") return new Response('<form id="challenge-form">', { status: 202 });
       if (q === "blocked200") return new Response('<div class="anomaly-modal">', { status: 200 });
       if (q === "empty") return new Response('<div class="no-results">No results.</div>', { status: 200 });
       return new Response('<a rel="x" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.test%2Fa">A <b>hit</b></a><a class="result__snippet" href="#">challenge text</a>', { status: 200 });
     };`);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => typeof v === "string" && !/^(SEARXNG_URL|TAVILY_API_KEY|MCP_|NODE_TEST_CONTEXT|DATABASE_URL)/i.test(k)));
-    client = new Client({ name: "ddg", version: "1.0.0" }, { capabilities: {} });
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => typeof v === "string" && !/^(SEARXNG_URL|TAVILY_API_KEY|EXA_API_KEY|MCP_|NODE_TEST_CONTEXT|DATABASE_URL)/i.test(k)));
+    const client = new Client({ name: "ddg", version: "1.0.0" }, { capabilities: {} });
     await client.connect(new StdioClientTransport({
       command: process.execPath,
       args: [path.join(pkgDir, "node_modules", "tsx", "dist", "cli.mjs"), path.join(pkgDir, "src", "server.ts")],
       cwd: tmp, stderr: "ignore",
       env: { ...env, REPO_ROOT: tmp, TOOLSHED_USAGE_FILE: path.join(tmp, "usage.jsonl"), NODE_OPTIONS: `--import=${pathToFileURL(stub).href}` },
     }));
-  });
-  after(() => client?.close());
-  const search = (query) => client.callTool({ name: "web_search", arguments: { query } });
+    try {
+      const out = [];
+      for (const query of queries) out.push(await client.callTool({ name: "web_search", arguments: { query } }));
+      return out;
+    } finally {
+      await client.close();
+    }
+  };
 
-  test("a bot check is an error, not an empty result", async () => {
+  test("a bot check leads to the developer sites, and the result says so", async () => {
     for (const q of ["blocked", "blocked200"]) {
-      const r = await search(q);
-      assert.equal(r.isError, true, q);
-      assert.match(r.content[0].text, /blocked this request.*SEARXNG_URL/s);
+      const [r] = await searchAll(q);
+      assert.ok(!r.isError, q);
+      assert.match(r.content[0].text, /not a full web search[\s\S]*1\. Blocked blocked200 page/);
     }
   });
   test("real results and real empty results still work", async () => {
-    assert.match((await search("cats")).content[0].text, /1\. A hit\n\s+https:\/\/example\.test\/a\n\s+challenge text/);
-    assert.match((await search("empty")).content[0].text, /^No results/);
+    const [cats, empty] = await searchAll("cats", "empty");
+    assert.match(cats.content[0].text, /1\. A hit\n\s+https:\/\/example\.test\/a\n\s+challenge text/);
+    assert.match(empty.content[0].text, /^No results/);
+    assert.doesNotMatch(empty.content[0].text, /developer sites|not a full web search/);
   });
 });

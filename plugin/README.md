@@ -6,7 +6,7 @@ Unified, token-efficient MCP server for Claude Code. Bundles all 7 modules of `d
 - **git-history**: file history, grouped blame, line origin, commit search, churn, and contributors.
 - **diagnostics**: deduplicated typechecker and linter output (`tsc`, `eslint`, `ruff`, `pyright`, `cargo`).
 - **test-report**: auto-detected test runner output trimmed to failing tests only.
-- **web**: URL fetch, web search, and optional Playwright browsing/screenshots.
+- **web**: URL fetch, web search, and optional browsing/screenshots in your own browser (needs `playwright-core`).
 - **supply-chain**: `check_packages`, `check_install_command`, and `scan_dependencies` to catch AI-hallucinated (slopsquatted), typosquatted, brand-new, and deprecated packages across npm, PyPI, crates.io, and Go.
 - **db** (opt-in): read-only PostgreSQL and MySQL schema inspection and guarded `SELECT` queries (auto-enabled when `DATABASE_URL` is set).
 

@@ -1,0 +1,45 @@
+{
+  "name": "sec-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI that audits JS/TS and Python code for high-confidence OWASP and AI-introduced security vulnerabilities before commit or PR merge.",
+  "type": "module",
+  "bin": {
+    "sec-guard": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "security",
+    "sast",
+    "owasp",
+    "cwe",
+    "ai-coding",
+    "lint",
+    "cli",
+    "sarif"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/sec-guard"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/sec-guard#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

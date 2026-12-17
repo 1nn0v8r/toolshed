@@ -1,0 +1,45 @@
+{
+  "name": "resilience-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI that audits JS/TS and Python code for production resilience hazards: missing HTTP timeouts, unchecked response statuses, backoff-free retries, unbounded concurrency, sync I/O in async, leaked clients, TLS bypasses, and ReDoS.",
+  "type": "module",
+  "bin": {
+    "resilience-guard": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "resilience",
+    "reliability",
+    "ai-coding",
+    "static-analysis",
+    "timeouts",
+    "redos",
+    "sarif",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/resilience-guard"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/resilience-guard#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "mcp-lock",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI that locks MCP server capabilities, tool descriptions, input schemas, and annotations into .mcp-lock.json and catches rug-pulls and schema drift in CI.",
+  "type": "module",
+  "bin": {
+    "mcp-lock": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "lockfile",
+    "security",
+    "rug-pull",
+    "schema-drift",
+    "ai-coding",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/mcp-lock"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/mcp-lock#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "scripts": {
+    "test": "node --test test/mcp-lock.test.js",
+    "coverage": "node --test --experimental-test-coverage test/mcp-lock.test.js",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "perm-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI that audits AI coding agent permissions, sandboxes, hooks, and MCP auto-approvals across Claude Code, Cursor, Codex, Gemini CLI, VS Code, and OpenCode.",
+  "type": "module",
+  "bin": {
+    "perm-guard": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "ai-coding",
+    "security",
+    "permissions",
+    "sandbox",
+    "claude-code",
+    "cursor",
+    "codex",
+    "gemini",
+    "mcp",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1nn0v8r/toolshed.git",
+    "directory": "tools/perm-guard"
+  },
+  "homepage": "https://github.com/1nn0v8r/toolshed/tree/main/tools/perm-guard#readme",
+  "bugs": {
+    "url": "https://github.com/1nn0v8r/toolshed/issues"
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

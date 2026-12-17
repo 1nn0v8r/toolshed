@@ -2,6 +2,23 @@
 
 All notable changes to the unified `toolshed` package (CLI, Web UI installer, Docker stack, and consolidated MCP server).
 
+## 1.6.0 - 2026-12-14
+
+### Added
+- **Browser** setting on the Overview: pick the browser that opens pages for your AI clients. It starts on the system default and applies to every client at once, without a restart.
+- `browse_page` and `screenshot` work in a normal install. They needed a separate Playwright download.
+- `web_search` searches the whole web without a key, an account or Docker, using Exa. If Exa does not answer, it tries DuckDuckGo, then Stack Overflow, MDN, GitHub, Hacker News and Wikipedia. Set `MCP_EXA=0` to never send searches to Exa.
+
+- 13 new command line tools, each run as `toolshed <name>`:
+  - Checks before you commit: `sec-guard`, `resilience-guard`, `verify-guard`, `migrate-guard`, `ci-guard`, `dup-check`, `wire-check` and `contract-check`.
+  - MCP servers and AI clients: `mcp-lock`, `mcp-probe` and `perm-guard`.
+  - Daily work: `log-brief` shortens build and CI logs, `worktree-guard` finds clashing git worktrees.
+
+### Changed
+- The Overview is easier to scan. **All tools** is one row per module with its status, calls and savings, and opens to list its tools by use. AI clients with a problem come first, CLI tools are grouped, and the biggest savers have bars.
+- Ships `dev-context-mcp` 4.3.0. See `tools/dev-context-mcp/CHANGELOG.md`.
+- Rebuilt the Claude Code plugin (1.4.0) from `dev-context-mcp` 4.3.0.
+
 ## 1.5.0 - 2026-12-13
 
 ### Changed

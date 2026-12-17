@@ -68,3 +68,22 @@ export function handleSupplyChainTool(
   args: Record<string, unknown>,
   root: string
 ): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
+
+export interface LaunchTarget {
+  id: string;
+  name: string;
+  engine: "chromium" | "firefox";
+  path?: string;
+}
+export const BROWSER_CHOICES: string[];
+export function readBrowserChoice(env?: NodeJS.ProcessEnv): { choice: string; source: "env" | "settings" | "default" };
+export function resolveBrowser(choice: string): { targets: LaunchTarget[]; wanted: string | null };
+
+export class ExaLimitError extends Error {}
+export function exaEnabled(env?: NodeJS.ProcessEnv): boolean;
+export function exaSearch(query: string, count: number): Promise<{ title: string; url: string; snippet: string }[]>;
+
+export function freeSearch(
+  query: string,
+  count: number
+): Promise<{ hits: { title: string; url: string; snippet: string }[]; searched: string[]; failed: string[] }>;

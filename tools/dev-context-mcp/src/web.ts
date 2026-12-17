@@ -1,9 +1,9 @@
 // Web / browse tools.
 //
 //   • fetch_url   , GET a URL, return readable text (HTML stripped) or raw body.
-//   • web_search  , Brave (BRAVE_API_KEY) → keyless DuckDuckGo → Tavily (TAVILY_API_KEY).
-//   • browse_page , render a JS page with Playwright (lazy/optional) and read text.
-//   • screenshot  , Playwright screenshot to a file or inline image.
+//   • web_search  , SearXNG (SEARXNG_URL) → Tavily (TAVILY_API_KEY) → Exa (keyless, MCP_EXA=0 turns it off) → DuckDuckGo → public APIs of developer sites.
+//   • browse_page , render a JS page in the chosen browser and read text.
+//   • screenshot  , screenshot in the chosen browser, to a file or inline image.
 //
 // All network egress is SSRF-guarded in hardened (HTTP) mode: only http(s),
 // and private/loopback targets are blocked (checked across redirects + DNS).
@@ -16,7 +16,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import type { Tool, CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { untrusted, safePathIn } from "./util.js";
 import { confineRoot, type Session } from "./security.js";
-import { noteRawOutput } from "../modules/index.js";
+import { BROWSER_CHOICES, ExaLimitError, exaEnabled, exaSearch, freeSearch, noteRawOutput, readBrowserChoice, resolveBrowser } from "../modules/index.js";
 
 type ToolResult = CallToolResult;
 
@@ -183,7 +183,7 @@ async function searxngSearch(query: string, count: number, baseUrl: string): Pro
   const u = new URL("search", root);
   u.searchParams.set("q", query);
   u.searchParams.set("format", "json");
-  const res = await fetch(u, { headers: { accept: "application/json", "user-agent": "dev-context-mcp/3.0" } });
+  const res = await fetch(u, { headers: { accept: "application/json", "user-agent": "dev-context-mcp/3.0" }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
   if (!res.ok) {
     throw new Error(
       `SearXNG search failed: ${res.status}` +
@@ -203,6 +203,7 @@ async function tavilySearch(query: string, count: number, key: string): Promise<
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ api_key: key, query, max_results: count }),
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Tavily search failed: ${res.status}`);
   const data = (await res.json()) as { results?: Array<{ title?: string; url?: string; content?: string }> };
@@ -213,18 +214,22 @@ async function tavilySearch(query: string, count: number, key: string): Promise<
   }));
 }
 
+// A search site that never answers must not hang the tool.
+const SEARCH_TIMEOUT_MS = 10_000;
+
+// After a bot check, leave DuckDuckGo alone for an hour.
+let duckBlockedUntil = 0;
+
 async function duckSearch(query: string, count: number): Promise<SearchHit[]> {
   const u = new URL("https://html.duckduckgo.com/html/");
   u.searchParams.set("q", query);
-  const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 dev-context-mcp" } });
+  const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 dev-context-mcp" }, signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`DuckDuckGo search failed: ${res.status}`);
   const html = await res.text();
   // A bot check is served with a success status; it is not an empty result list.
   if (!/class="result__a"/.test(html) && (res.status === 202 || /anomaly-modal|anomaly\.js|challenge-form/i.test(html))) {
-    throw new Error(
-      "DuckDuckGo blocked this request with a bot check, so no search was made. " +
-        "Set SEARXNG_URL (self-hosted) or TAVILY_API_KEY for a reliable provider."
-    );
+    duckBlockedUntil = Date.now() + 60 * 60_000;
+    throw new Error("DuckDuckGo blocked this request with a bot check");
   }
 
   const hits: SearchHit[] = [];
@@ -247,6 +252,24 @@ async function duckSearch(query: string, count: number): Promise<SearchHit[]> {
   return hits;
 }
 
+/** Used when no general search engine answers. Says plainly what was and was not searched. */
+async function developerSearch(query: string, count: number, reason = ""): Promise<ToolResult> {
+  const { hits, searched, failed } = await freeSearch(query, count);
+  if (!searched.length) {
+    return { content: [{ type: "text", text: "Search failed: no search engine answered, and neither did the developer sites. Check the internet connection." }], isError: true };
+  }
+  const scope =
+    (reason ? `${reason} ` : "") +
+    `No general search engine answered, so these sites were searched instead: ${searched.join(", ")}.` +
+    (failed.length ? ` No answer from: ${failed.join(", ")}.` : "") +
+    " This is not a full web search. It suits programming questions; news and general topics can be missing or old.";
+  if (!hits.length) return { content: [{ type: "text", text: `No results for "${query}". ${scope}` }] };
+  return { content: [{ type: "text", text: untrusted(`Search results for "${query}".\n${scope}\n\n${formatHits(hits)}`) }] };
+}
+
+const formatHits = (hits: SearchHit[]): string =>
+  hits.map((h, n) => `${n + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`.trim()).join("\n\n");
+
 async function webSearch(args: Record<string, unknown>): Promise<ToolResult> {
   const query = String(args.query ?? "").trim();
   if (!query) throw new Error("query is required.");
@@ -265,8 +288,18 @@ async function webSearch(args: Record<string, unknown>): Promise<ToolResult> {
       provider = "tavily";
       hits = await tavilySearch(query, count, tavily);
     } else {
-      provider = "duckduckgo (keyless, set SEARXNG_URL for a private, reliable backend)";
-      hits = await duckSearch(query, count);
+      let limit = "";
+      const exa = exaEnabled()
+        ? await exaSearch(query, count).catch((e: unknown) => {
+            if (e instanceof ExaLimitError) limit = e.message;
+            return null;
+          })
+        : null;
+      const duck = exa || Date.now() < duckBlockedUntil ? null : await duckSearch(query, count).catch(() => null);
+      const found = exa ?? duck;
+      if (!found) return await developerSearch(query, count, limit);
+      provider = exa ? "exa" : "duckduckgo (keyless)";
+      hits = found;
     }
   } catch (e) {
     return { content: [{ type: "text", text: `Search failed: ${(e as Error).message}` }], isError: true };
@@ -275,37 +308,73 @@ async function webSearch(args: Record<string, unknown>): Promise<ToolResult> {
   if (hits.length === 0) {
     return { content: [{ type: "text", text: `No results for "${query}" (provider: ${provider}).` }] };
   }
-  const body = hits
-    .map((h, n) => `${n + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`.trim())
-    .join("\n\n");
-  return { content: [{ type: "text", text: untrusted(`Search results for "${query}" (provider: ${provider}):\n\n${body}`) }] };
+  return { content: [{ type: "text", text: untrusted(`Search results for "${query}" (provider: ${provider}):\n\n${formatHits(hits)}`) }] };
 }
 
-// ─── Playwright (lazy / optional) ─────────────────────────────────────────────
+// ─── browser (the system default, or the one the user picked) ────────────────
 
 const PLAYWRIGHT_HINT =
   "Playwright is not installed, so browser tools are disabled. To enable them, run:\n" +
-  "  npm install playwright && npx playwright install chromium\n" +
-  "(In Docker, use the 'browser' image profile.) Until then, use fetch_url for static pages.";
+  "  npm install playwright-core\n" +
+  "It drives a browser you already have. Until then, use fetch_url for static pages.";
 
-async function loadChromium(): Promise<any | null> {
-  try {
-    // Indirect specifier so tsc doesn't statically resolve the optional dep.
-    const spec = "playwright";
-    const pw = await import(spec);
-    return pw.chromium ?? null;
-  } catch {
-    return null;
+type Launcher = { launch: (o: unknown) => Promise<any> };
+
+async function loadPlaywright(): Promise<{ chromium: Launcher; firefox: Launcher } | null> {
+  // The full package also knows its own bundled Chromium, so it goes first.
+  // Indirect specifiers so tsc doesn't statically resolve them.
+  for (const spec of ["playwright", "playwright-core"]) {
+    try {
+      const pw = await import(spec);
+      return pw.default ?? pw;
+    } catch {
+      // Try the next one.
+    }
   }
+  return null;
 }
 
-// Chromium can't use its setuid sandbox as a non-root user inside a container;
-// MCP_CHROMIUM_NO_SANDBOX=1 (set in the Docker browser image) drops it. The
-// container itself provides the isolation.
-function launchOptions(): { headless: boolean; args: string[] } {
-  const args: string[] = [];
-  if (process.env.MCP_CHROMIUM_NO_SANDBOX) args.push("--no-sandbox", "--disable-setuid-sandbox");
-  return { headless: true, args };
+/**
+ * Start the browser headless with an empty temporary profile, so pages never
+ * see the user's logins, cookies or history.
+ */
+async function openBrowser(args: Record<string, unknown>): Promise<{ browser: any; label: string } | null> {
+  const asked = String(args.browser ?? "").trim().toLowerCase();
+  // Tool input may only name a browser. A path is the user's to set, in MCP_BROWSER.
+  if (asked && !BROWSER_CHOICES.includes(asked)) {
+    throw new Error(`Unknown browser: ${asked}. Use one of: ${BROWSER_CHOICES.join(", ")}.`);
+  }
+  const pw = await loadPlaywright();
+  if (!pw) return null;
+
+  const { targets, wanted } = resolveBrowser(asked || readBrowserChoice().choice);
+  const failures: string[] = [];
+  for (const t of targets) {
+    const launchArgs: string[] = [];
+    // Chromium can't use its setuid sandbox as a non-root user inside a container;
+    // MCP_CHROMIUM_NO_SANDBOX=1 (set in the Docker browser image) drops it. The
+    // container itself provides the isolation.
+    if (t.engine === "chromium" && process.env.MCP_CHROMIUM_NO_SANDBOX) launchArgs.push("--no-sandbox", "--disable-setuid-sandbox");
+    try {
+      const browser = await pw[t.engine].launch({
+        headless: true,
+        args: launchArgs,
+        timeout: 30_000,
+        ...(t.path ? { executablePath: t.path } : {}),
+        // Playwright's own protocol needs its patched Firefox; this channel drives a normal one.
+        ...(t.engine === "firefox" ? { channel: "moz-firefox" } : {}),
+      });
+      const instead = wanted && wanted !== t.name ? ` (the default, ${wanted}, could not be used)` : "";
+      return { browser, label: `${t.name} ${browser.version()}${instead}` };
+    } catch (e) {
+      const reason = (e as Error).message.split("\n").find((l) => l.trim()) ?? "unknown error";
+      failures.push(`${t.name}: ${/Executable doesn't exist/.test(reason) ? "not installed" : reason.slice(0, 200)}`);
+    }
+  }
+  throw new Error(
+    `no browser could be started.\n${failures.join("\n")}\n` +
+      "Install Chrome, Edge or Firefox, or pick another browser in Toolshed UI or with MCP_BROWSER."
+  );
 }
 
 async function browsePage(args: Record<string, unknown>, session: Session): Promise<ToolResult> {
@@ -313,16 +382,13 @@ async function browsePage(args: Record<string, unknown>, session: Session): Prom
   if (!url) throw new Error("url is required.");
   await assertAllowed(url, session);
 
-  const chromium = (await loadChromium()) as
-    | { launch: (o: unknown) => Promise<any> }
-    | null;
-  if (!chromium) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
-
   const waitMs = Math.min(Number(args.waitMs ?? 0) || 0, 15_000);
   const selector = String(args.selector ?? "").trim();
   const maxChars = Math.min(Number(args.maxChars ?? 15_000) || 15_000, 50_000);
 
-  const browser = await chromium.launch(launchOptions());
+  const opened = await openBrowser(args);
+  if (!opened) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
+  const { browser, label } = opened;
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
@@ -332,7 +398,7 @@ async function browsePage(args: Record<string, unknown>, session: Session): Prom
       : await page.evaluate(() => (globalThis as any).document.body.innerText);
     noteRawOutput(text.length);
     const clipped = text.length > maxChars ? `${text.slice(0, maxChars)}\n... [truncated]` : text;
-    return { content: [{ type: "text", text: untrusted(`URL: ${url}\n\n${clipped}`) }] };
+    return { content: [{ type: "text", text: untrusted(`URL: ${url}\nBrowser: ${label}\n\n${clipped}`) }] };
   } finally {
     await browser.close();
   }
@@ -343,15 +409,12 @@ async function screenshot(args: Record<string, unknown>, session: Session): Prom
   if (!url) throw new Error("url is required.");
   await assertAllowed(url, session);
 
-  const chromium = (await loadChromium()) as
-    | { launch: (o: unknown) => Promise<any> }
-    | null;
-  if (!chromium) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
-
   const fullPage = Boolean(args.fullPage);
   const outPath = String(args.path ?? "").trim();
 
-  const browser = await chromium.launch(launchOptions());
+  const opened = await openBrowser(args);
+  if (!opened) return { content: [{ type: "text", text: PLAYWRIGHT_HINT }], isError: true };
+  const { browser, label } = opened;
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: "networkidle", timeout: 30_000 });
@@ -363,11 +426,11 @@ async function screenshot(args: Record<string, unknown>, session: Session): Prom
       const dest = safePathIn(root, outPath);
       await mkdir(path.dirname(dest), { recursive: true });
       await writeFile(dest, buf);
-      return { content: [{ type: "text", text: `Screenshot of ${url} saved to ${outPath} (${buf.length} bytes).` }] };
+      return { content: [{ type: "text", text: `Screenshot of ${url} saved to ${outPath} (${buf.length} bytes, ${label}).` }] };
     }
     return {
       content: [
-        { type: "text", text: `Screenshot of ${url} (${buf.length} bytes):` },
+        { type: "text", text: `Screenshot of ${url} (${buf.length} bytes, ${label}):` },
         { type: "image", data: buf.toString("base64"), mimeType: "image/png" },
       ],
     };
@@ -424,7 +487,8 @@ export function getWebToolDefinitions(): Tool[] {
       name: "web_search",
       description:
         "Search the web and return a ranked list of {title, url, snippet}. Uses a self-hosted SearXNG instance " +
-        "(if SEARXNG_URL set), else Tavily (if TAVILY_API_KEY set), else a keyless DuckDuckGo fallback. " +
+        "(if SEARXNG_URL set), else Tavily (if TAVILY_API_KEY set), else Exa, else DuckDuckGo, else developer sites " +
+        "(Stack Overflow, MDN, GitHub, Hacker News, Wikipedia). Short keyword queries work best. " +
         "Follow up with fetch_url to read a result.",
       inputSchema: {
         type: "object",
@@ -438,8 +502,8 @@ export function getWebToolDefinitions(): Tool[] {
     {
       name: "browse_page",
       description:
-        "Render a JavaScript-heavy page in a headless browser (Playwright) and return its text. " +
-        "Requires Playwright to be installed; otherwise returns setup instructions. Use fetch_url for static pages.",
+        "Render a JavaScript-heavy page in the user's default or chosen browser and return its text. " +
+        "Runs hidden, without the user's logins. Use fetch_url for static pages.",
       inputSchema: {
         type: "object",
         properties: {
@@ -447,6 +511,7 @@ export function getWebToolDefinitions(): Tool[] {
           selector: { type: "string", description: "Optional CSS selector to extract text from (else whole body)." },
           waitMs: { type: "number", description: "Extra wait after load, ms (max 15000)." },
           maxChars: { type: "number", description: "Max characters to return. Default 15000, max 50000." },
+          browser: { type: "string", enum: BROWSER_CHOICES, description: "Only if the user names a browser. Omit to use theirs." },
         },
         required: ["url"],
       },
@@ -454,14 +519,15 @@ export function getWebToolDefinitions(): Tool[] {
     {
       name: "screenshot",
       description:
-        "Screenshot a page with a headless browser (Playwright). Saves to `path` (relative to repo root) if given, " +
-        "otherwise returns an inline PNG. Requires Playwright; otherwise returns setup instructions.",
+        "Screenshot a page in the user's default or chosen browser. Saves to `path` (relative to repo root) if given, " +
+        "otherwise returns an inline PNG.",
       inputSchema: {
         type: "object",
         properties: {
           url: { type: "string", description: "Absolute http(s) URL." },
           fullPage: { type: "boolean", description: "Capture the full scrollable page. Default false." },
           path: { type: "string", description: "Optional repo-relative path to save the PNG to." },
+          browser: { type: "string", enum: BROWSER_CHOICES, description: "Only if the user names a browser. Omit to use theirs." },
         },
         required: ["url"],
       },
